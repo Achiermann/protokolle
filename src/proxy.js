@@ -31,7 +31,10 @@ export async function proxy(request) {
     }
   );
 
-  const { data: { user } } = await supabase.auth.getUser();
+  // Verifies the session JWT locally (and refreshes an expired session);
+  // no Auth-server round trip once the project uses asymmetric signing keys.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims?.sub ? claimsData.claims : null;
 
   // Requests from the Booking PWA remember to come back to /booking.
   const next = isBookingPath(pathname)

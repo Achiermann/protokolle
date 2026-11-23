@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 // Client source of truth for todos. Mirrors useEntriesStore: todos are fetched
@@ -31,12 +32,12 @@ export const useTodosStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
-  ensureTodos: () => {
+  ensureTodos: shareInflight(() => {
     if (get().loaded) {
       return get().fetchTodos({ silent: true });
     }
     return get().fetchTodos();
-  },
+  }),
 
   // Clear the cache when switching workspace (todos are scoped per workspace).
   resetTodos: () =>

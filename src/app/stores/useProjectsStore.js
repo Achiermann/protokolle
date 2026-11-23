@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 // Client source of truth for workspace projects: named spans of time drawn as
@@ -30,12 +31,12 @@ export const useProjectsStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
-  ensureProjects: () => {
+  ensureProjects: shareInflight(() => {
     if (get().loaded) {
       return get().fetchProjects({ silent: true });
     }
     return get().fetchProjects();
-  },
+  }),
 
   // Clear the cache when switching workspace (projects are scoped per workspace).
   resetProjects: () =>

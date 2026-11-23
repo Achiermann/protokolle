@@ -1,32 +1,73 @@
-// Minimal service worker: makes the app installable and shows an offline
-// page when a navigation fails. App data and pages are never cached, so
-// authenticated content can't go stale or leak between sessions.
-const CACHE = 'protokolle-shell-v1';
+// Service worker: makes the app installable, shows an offline page when a
+// navigation fails, and serves the build's static files (JS/CSS/fonts under
+// /_next/static, icons) cache-first. Those URLs carry a content hash and never
+// change, so a cached copy is always correct; iOS in particular drops a PWA's
+// HTTP cache often, and this keeps cold starts from re-downloading the app.
+// App data and pages are never cached, so authenticated content can't go
+// stale or leak between sessions.
+const SHELL_CACHE = 'protokolle-shell-v1';
+const STATIC_CACHE = 'protokolle-static-v1';
 const OFFLINE_URL = '/offline.html';
+// Old hashed chunks pile up across deploys; keep the newest ones only.
+const STATIC_MAX_ENTRIES = 150;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE).then((cache) =>
-      cache.addAll([OFFLINE_URL, '/icons/icon-192.png'])
-    )
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) => cache.addAll([OFFLINE_URL, '/icons/icon-192.png']))
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
+  const keep = [SHELL_CACHE, STATIC_CACHE];
   event.waitUntil(
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
+        Promise.all(keys.filter((k) => !keep.includes(k)).map((k) => caches.delete(k)))
       )
       .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', (event) => {
-  if (event.request.mode !== 'navigate') return;
-  event.respondWith(
-    fetch(event.request).catch(() => caches.match(OFFLINE_URL))
+const isStaticAsset = (url) =>
+  url.origin === self.location.origin &&
+  (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/'));
+
+async function trimStaticCache(cache) {
+  const keys = await cache.keys();
+  // cache.keys() returns entries in insertion order: oldest first.
+  await Promise.all(
+    keys.slice(0, Math.max(0, keys.length - STATIC_MAX_ENTRIES)).map((k) => cache.delete(k))
   );
+}
+
+async function cacheFirst(request) {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match(request);
+  if (cached) return cached;
+  const response = await fetch(request);
+  if (response.ok) {
+    cache
+      .put(request, response.clone())
+      .then(() => trimStaticCache(cache))
+      .catch(() => {});
+  }
+  return response;
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  if (request.mode === 'navigate') {
+    event.respondWith(fetch(request).catch(() => caches.match(OFFLINE_URL)));
+    return;
+  }
+
+  if (isStaticAsset(new URL(request.url))) {
+    event.respondWith(cacheFirst(request));
+  }
 });

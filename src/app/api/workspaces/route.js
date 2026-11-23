@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/db/supabase-server';
+import { createSupabaseServerClient, getAuthUser } from '@/db/supabase-server';
 import { cookies } from 'next/headers';
 import { claimInvitations } from '@/lib/claimInvitations';
 
@@ -7,7 +7,7 @@ import { claimInvitations } from '@/lib/claimInvitations';
 export async function GET() {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await getAuthUser(supabase);
 
     console.log('[workspaces] user:', user?.id, 'authError:', authError?.message);
 
@@ -67,7 +67,7 @@ export async function GET() {
 export async function POST(request) {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await getAuthUser(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -121,7 +121,7 @@ export async function POST(request) {
 export async function PATCH(request) {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await getAuthUser(supabase);
 
     if (authError || !user) {
       return NextResponse.json(

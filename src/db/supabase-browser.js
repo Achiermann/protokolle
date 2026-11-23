@@ -1,5 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
-
 // Browser-side Supabase client, used ONLY for the realtime "doorbell" channel
 // (see useRealtimeSync). All data reads and writes keep going through the Next
 // API routes; this client never queries tables, so the publishable anon key
@@ -14,10 +12,13 @@ export function isRealtimeConfigured() {
 }
 
 // Lazy singleton so importing this module during SSR of client components
-// never constructs a client or throws on missing env vars.
-export function getSupabaseBrowserClient() {
+// never constructs a client or throws on missing env vars. supabase-js (with
+// its realtime client) is a big dependency needed only for the websocket, so
+// it is fetched on first use instead of being part of the initial bundle.
+export async function getSupabaseBrowserClient() {
   if (!browserClient) {
-    browserClient = createClient(supabaseUrl, supabaseKey);
+    const { createClient } = await import('@supabase/supabase-js');
+    browserClient ??= createClient(supabaseUrl, supabaseKey);
   }
   return browserClient;
 }

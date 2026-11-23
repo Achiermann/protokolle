@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 // Unread comments: marked unread by hand (any comment), or written by
@@ -84,12 +85,12 @@ export const useChangelogStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
-  ensureChangelog: () => {
+  ensureChangelog: shareInflight(() => {
     if (get().loaded) {
       return get().fetchChangelog({ silent: true });
     }
     return get().fetchChangelog();
-  },
+  }),
 
   // `vorgang` carries `name`, `topic` and an optional first `comment`.
   addVorgang: async (vorgang) => {

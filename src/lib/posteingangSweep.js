@@ -46,27 +46,37 @@ export async function sweepDueEntries(supabase, { workspaceId, entries }) {
     ) + 1;
 
   const movedAt = new Date().toISOString();
+  // Positions are assigned up front, so the updates can run in parallel
+  // (one round trip instead of one per traktandum).
+  const planned = due
+    .sort((a, b) => a.scheduled.localeCompare(b.scheduled))
+    .map((entry) => ({ id: entry.id, position: nextPosition++, movedAt }));
+
+  const results = await Promise.all(
+    planned.map(({ id, position }) =>
+      supabase
+        .schema("protokoll_app")
+        .from("entries")
+        .update({
+          in_posteingang: true,
+          posteingang_position: position,
+          auto_posteingang_at: movedAt,
+          updated_at: movedAt,
+        })
+        .eq("id", id)
+        .eq("workspace_id", workspaceId)
+        // Only claim rows that are still untouched, so two clients sweeping at
+        // the same time can't both move the same traktandum.
+        .is("auto_posteingang_at", null),
+    ),
+  );
+
+  // A failed row stays where it is and is retried on the next fetch; the
+  // ones that did move are still reported.
   const moved = [];
-  for (const entry of due.sort((a, b) =>
-    a.scheduled.localeCompare(b.scheduled),
-  )) {
-    const { error } = await supabase
-      .schema("protokoll_app")
-      .from("entries")
-      .update({
-        in_posteingang: true,
-        posteingang_position: nextPosition,
-        auto_posteingang_at: movedAt,
-        updated_at: movedAt,
-      })
-      .eq("id", entry.id)
-      .eq("workspace_id", workspaceId)
-      // Only claim rows that are still untouched, so two clients sweeping at
-      // the same time can't both move the same traktandum.
-      .is("auto_posteingang_at", null);
-    if (error) throw error;
-    moved.push({ id: entry.id, position: nextPosition, movedAt });
-    nextPosition += 1;
-  }
+  results.forEach(({ error }, i) => {
+    if (error) console.error("Posteingang sweep failed for", planned[i].id, error);
+    else moved.push(planned[i]);
+  });
   return moved;
 }

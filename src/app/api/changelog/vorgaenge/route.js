@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/db/supabase-server";
+import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
 import { cookies } from "next/headers";
 import { attachCreatorNames } from "@/lib/changelog";
 
@@ -33,7 +33,7 @@ export async function POST(request) {
     const {
       data: { user },
       error: authError,
-    } = await supabase.auth.getUser();
+    } = await getAuthUser(supabase);
 
     if (authError || !user) {
       return NextResponse.json(

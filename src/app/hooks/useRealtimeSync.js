@@ -19,11 +19,11 @@ import {
 // (broadcast.self = false) — the local store is already up to date after a
 // mutation. If the websocket is unavailable, the app degrades to the slow
 // fallback poll and on-focus refetch in useEntriesSync.
-export function useRealtimeSync() {
+export function useRealtimeSync(enabled = true) {
   const workspaceId = useAuthStore((state) => state.workspace?.id);
 
   useEffect(() => {
-    if (!workspaceId) return undefined;
+    if (!enabled || !workspaceId) return undefined;
     if (!isRealtimeConfigured()) {
       console.warn(
         "Realtime sync disabled: NEXT_PUBLIC_SUPABASE_URL / NEXT_PUBLIC_SUPABASE_ANON_KEY are not set.",
@@ -31,40 +31,56 @@ export function useRealtimeSync() {
       return undefined;
     }
 
-    const supabase = getSupabaseBrowserClient();
     const refetchAll = () => {
-      // Always all of them: entry edits can also create or change todos via the
-      // server-side /todo marker sync, and events and projects feed the
-      // timeline; the changelog feeds its sidebar badge.
-      useEntriesStore.getState().fetchEntries({ silent: true });
-      useTodosStore.getState().fetchTodos({ silent: true });
-      useEventsStore.getState().fetchEvents({ silent: true });
-      useProjectsStore.getState().fetchProjects({ silent: true });
-      useChangelogStore.getState().fetchChangelog({ silent: true });
+      // Entry edits can also create or change todos via the server-side /todo
+      // marker sync, and events and projects feed the timeline; the changelog
+      // feeds its sidebar badge. Only stores some view has actually loaded
+      // are refetched — the others load fresh when their view opens.
+      const refetch = (store, fetchName) => {
+        const state = store.getState();
+        if (state.loaded) state[fetchName]({ silent: true });
+      };
+      refetch(useEntriesStore, "fetchEntries");
+      refetch(useTodosStore, "fetchTodos");
+      refetch(useEventsStore, "fetchEvents");
+      refetch(useProjectsStore, "fetchProjects");
+      refetch(useChangelogStore, "fetchChangelog");
     };
 
     // Refetch on every (re)subscribe except the very first, which coincides
     // with the mount fetches from useEntriesSync / ensureTodos. A resubscribe
     // means the websocket was down and pings may have been missed meanwhile.
     let hasSubscribedOnce = false;
+    let cancelled = false;
+    let supabase = null;
+    let channel = null;
 
-    const channel = supabase.channel(`workspace:${workspaceId}`, {
-      config: { broadcast: { self: false } },
-    });
-
-    channel
-      .on("broadcast", { event: "change" }, refetchAll)
-      .subscribe((status) => {
-        if (status !== "SUBSCRIBED") return;
-        if (hasSubscribedOnce) refetchAll();
-        hasSubscribedOnce = true;
+    // The client library is loaded on demand (see getSupabaseBrowserClient),
+    // so the subscription starts once it has arrived — unless the effect was
+    // cleaned up meanwhile.
+    getSupabaseBrowserClient().then((client) => {
+      if (cancelled) return;
+      supabase = client;
+      channel = supabase.channel(`workspace:${workspaceId}`, {
+        config: { broadcast: { self: false } },
       });
 
-    setWorkspaceChannel(channel);
+      channel
+        .on("broadcast", { event: "change" }, refetchAll)
+        .subscribe((status) => {
+          if (status !== "SUBSCRIBED") return;
+          if (hasSubscribedOnce) refetchAll();
+          hasSubscribedOnce = true;
+        });
+
+      setWorkspaceChannel(channel);
+    });
 
     return () => {
+      cancelled = true;
+      if (!channel) return;
       setWorkspaceChannel(null);
       supabase.removeChannel(channel);
     };
-  }, [workspaceId]);
+  }, [enabled, workspaceId]);
 }

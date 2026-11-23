@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { shareInflight } from "@/lib/shareInflight";
 
 // Client source of truth for the booking app (b): venues, booking projects
 // and shows of the active workspace, fetched together from /api/booking.
@@ -37,12 +38,12 @@ export const useBookingStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
-  ensureBooking: () => {
+  ensureBooking: shareInflight(() => {
     if (get().loaded) {
       return get().fetchBooking({ silent: true });
     }
     return get().fetchBooking();
-  },
+  }),
 
   resetBooking: () =>
     set({

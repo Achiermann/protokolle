@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 // Client source of truth for workspace events ("Ziele"): scheduled goals that
@@ -31,12 +32,12 @@ export const useEventsStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
-  ensureEvents: () => {
+  ensureEvents: shareInflight(() => {
     if (get().loaded) {
       return get().fetchEvents({ silent: true });
     }
     return get().fetchEvents();
-  },
+  }),
 
   // Clear the cache when switching workspace (events are scoped per workspace).
   resetEvents: () =>

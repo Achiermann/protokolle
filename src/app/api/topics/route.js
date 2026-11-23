@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/db/supabase-server";
+import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
 import { cookies } from "next/headers";
 
 // Themen are free text on three tables — there is no topics table. Listing
@@ -11,7 +11,7 @@ async function getContext() {
   const {
     data: { user },
     error: authError,
-  } = await supabase.auth.getUser();
+  } = await getAuthUser(supabase);
   if (authError || !user) {
     return {
       response: NextResponse.json(

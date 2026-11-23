@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { createSupabaseServerClient } from '@/db/supabase-server';
+import { createSupabaseServerClient, getAuthUser } from '@/db/supabase-server';
 import { cookies } from 'next/headers';
 
 // POST /api/workspaces/invite — invite a user by email
 export async function POST(request) {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await getAuthUser(supabase);
 
     if (authError || !user) {
       return NextResponse.json(
@@ -112,7 +112,7 @@ export async function POST(request) {
 export async function DELETE(request) {
   try {
     const supabase = await createSupabaseServerClient();
-    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    const { data: { user }, error: authError } = await getAuthUser(supabase);
 
     if (authError || !user) {
       return NextResponse.json(

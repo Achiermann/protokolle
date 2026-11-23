@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createSupabaseServerClient } from "@/db/supabase-server";
+import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
 import { cookies } from "next/headers";
 import { attachCreatorNames } from "@/lib/changelog";
 
@@ -8,7 +8,7 @@ import { attachCreatorNames } from "@/lib/changelog";
 const getUserId = async (supabase) => {
   const {
     data: { user },
-  } = await supabase.auth.getUser();
+  } = await getAuthUser(supabase);
   return user?.id || null;
 };
 

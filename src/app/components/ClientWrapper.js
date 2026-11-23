@@ -1,22 +1,63 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import dynamic from "next/dynamic";
 import { BOOKING_PATH } from "@/lib/returnTo";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
 import Sidebar from "./Sidebar";
 import AppSwitcher from "./AppSwitcher";
 import MobileTabBar from "./MobileTabBar";
-import EntryList from "./EntryList";
-import GroupedList from "./GroupedList";
-import TodoList from "./TodoList";
-import Timeline from "./Timeline";
-import Settings from "./Settings";
-import ArchiveList from "./ArchiveList";
-import Changelog from "./Changelog";
-import Forderbereiche from "./stiftungen/Forderbereiche";
-import Eingabefristen from "./stiftungen/Eingabefristen";
-import BookingProjects from "./booking/BookingProjects";
-import BookingVenues from "./booking/BookingVenues";
+
+// Each view is its own chunk, loaded only when it is shown: the phone
+// downloads and parses the code of the open view instead of all of them.
+// The shell around it (sidebar, tab bar) renders on the server, so the page
+// shows up at once; views render on the client only (ssr: false) because
+// they depend on client data, dates in the local timezone and localStorage.
+const viewLoading = () => <p className="view-loading">Wird geladen...</p>;
+const EntryList = dynamic(() => import("./EntryList"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const GroupedList = dynamic(() => import("./GroupedList"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const TodoList = dynamic(() => import("./TodoList"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const Timeline = dynamic(() => import("./Timeline"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const Settings = dynamic(() => import("./Settings"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const ArchiveList = dynamic(() => import("./ArchiveList"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const Changelog = dynamic(() => import("./Changelog"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const Forderbereiche = dynamic(() => import("./stiftungen/Forderbereiche"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const Eingabefristen = dynamic(() => import("./stiftungen/Eingabefristen"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const BookingProjects = dynamic(() => import("./booking/BookingProjects"), {
+  ssr: false,
+  loading: viewLoading,
+});
+const BookingVenues = dynamic(() => import("./booking/BookingVenues"), {
+  ssr: false,
+  loading: viewLoading,
+});
 
 const DEFAULT_VIEW = { p: "list", f: "forderbereiche", b: "projekte-public" };
 
@@ -28,7 +69,7 @@ const MEMBER_VIEWS = ["projekte-public", "members"];
 const appUrl = (app) =>
   app === "b" ? BOOKING_PATH : app === "f" ? "/?app=f" : "/";
 
-export default function ClientWrapper({ initialApp = "p" }) {
+export default function ClientWrapper({ initialApp = "p", initialSession }) {
   // *** VARIABLES ***
   const [activeApp, setActiveApp] = useState(initialApp);
   const [activeView, setActiveView] = useState(DEFAULT_VIEW[initialApp]);
@@ -37,21 +78,21 @@ export default function ClientWrapper({ initialApp = "p" }) {
   const [focusEntryId, setFocusEntryId] = useState(null);
   // Mobile sidebar overlay, opened from the burger in MobileTabBar.
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const fetchSession = useAuthStore((state) => state.fetchSession);
-  const loading = useAuthStore((state) => state.loading);
-  const isAdmin = isAdminRole(useAuthStore((state) => state.role));
+  // The page loaded the session on the server (see page.js); seed the store
+  // with it once, on the client only — the server-side store is a module
+  // singleton shared by all requests and must never hold a user. During
+  // hydration zustand serves its initial state, so server and client markup
+  // match; the seeded values arrive in the render right after.
+  useState(() => {
+    if (typeof window === "undefined" || !initialSession) return;
+    useAuthStore.setState({ ...initialSession, loading: false });
+  });
+  // The prop covers the server render and hydration; afterwards the store
+  // is the source of truth.
+  const role = useAuthStore((state) => state.role) ?? initialSession?.role;
+  const isAdmin = isAdminRole(role);
 
   // *** FUNCTIONS/HANDLERS ***
-  useEffect(() => {
-    fetchSession();
-  }, [fetchSession]);
-
-  // Members only have Booking, so send them to its URL.
-  useEffect(() => {
-    // Full load (see handleAppChange) so the Booking manifest is the one read.
-    if (!loading && !isAdmin && initialApp !== "b")
-      window.location.replace(BOOKING_PATH);
-  }, [loading, isAdmin, initialApp]);
 
   const handleViewChange = (view) => {
     setFocusEntryId(null);
@@ -83,10 +124,6 @@ export default function ClientWrapper({ initialApp = "p" }) {
     else if (entry.content) setActiveView("list");
     else setActiveView("unbearbeitet");
   };
-
-  if (loading) {
-    return null;
-  }
 
   const app = isAdmin ? activeApp : "b";
   const view =

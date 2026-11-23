@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { shareInflight } from '@/lib/shareInflight';
 import { pingWorkspaceChange } from '@/db/supabase-browser';
 
 export const useEntriesStore = create((set, get) => ({
@@ -30,12 +31,12 @@ export const useEntriesStore = create((set, get) => ({
 
   // Called by views on mount. Shows the spinner only on the first ever load;
   // afterwards it returns the cached entries instantly and revalidates silently.
-  ensureEntries: () => {
+  ensureEntries: shareInflight(() => {
     if (get().loaded) {
       return get().fetchEntries({ silent: true });
     }
     return get().fetchEntries();
-  },
+  }),
 
   // Clear the cache so the next view forces a fresh foreground load.
   // Used when switching workspace (entries are scoped per workspace).

@@ -50,8 +50,11 @@ export default function Sidebar({
   // mounted for the whole session, so one subscription here serves every view.
   // Realtime pings from other workspace members trigger instant refetches;
   // useEntriesSync keeps a slow fallback poll and the on-focus refetch.
-  useEntriesSync();
-  useRealtimeSync();
+  // Only Protokolle (p) uses entries, todos and the changelog; Booking and
+  // Finanzen must not load them (nor members, who only see Booking).
+  const isProtokolle = activeApp === "p";
+  useEntriesSync(isProtokolle);
+  useRealtimeSync(isProtokolle);
 
   const TITLES = { p: "protokolle", f: "finanzen", b: "booking" };
   const title = TITLES[activeApp] || TITLES.p;
@@ -78,8 +81,9 @@ export default function Sidebar({
   // *** FUNCTIONS/HANDLERS ***
   // The badge needs the changelog from the start, not only once it's opened.
   useEffect(() => {
-    if (workspace) useChangelogStore.getState().ensureChangelog();
-  }, [workspace]);
+    if (workspace && isProtokolle)
+      useChangelogStore.getState().ensureChangelog();
+  }, [workspace, isProtokolle]);
 
   const handleViewChange = (view) => {
     onViewChange(view);

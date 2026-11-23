@@ -11,8 +11,9 @@ const POLL_INTERVAL_MS = 5 * 60 * 1000;
 //   ever load (see ensureEntries / fetchEntries silent mode).
 // - Revalidates silently on mount, every POLL_INTERVAL_MS while the tab is
 //   visible, and whenever the tab regains focus.
-export function useEntriesSync() {
+export function useEntriesSync(enabled = true) {
   useEffect(() => {
+    if (!enabled) return undefined;
     const { ensureEntries, fetchEntries } = useEntriesStore.getState();
     const refetch = () => fetchEntries({ silent: true });
 
@@ -31,5 +32,5 @@ export function useEntriesSync() {
       clearInterval(interval);
       document.removeEventListener("visibilitychange", onVisibilityChange);
     };
-  }, []);
+  }, [enabled]);
 }
