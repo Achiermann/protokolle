@@ -24,6 +24,11 @@ const PWA = {
   },
 };
 
+// Inter (UI), Roboto (Booking sheet), JetBrains Mono (topics, timeline) and
+// Nabla (sidebar title).
+const FONTS_URL =
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Nabla&display=swap";
+
 export default function RootLayout({ children }) {
   const pwa = isBookingPath(usePathname()) ? PWA.booking : PWA.protokolle;
   useEffect(() => watchSystemTheme(), []);
@@ -42,6 +47,11 @@ export default function RootLayout({ children }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <title>{pwa.title}</title>
+        {/* One stylesheet for all web fonts; preconnect so the font files
+            start downloading as early as possible. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link rel="stylesheet" href={FONTS_URL} />
         <meta name="description" content="Manage your meeting protocols and project documentation" />
         <link rel="manifest" href={pwa.manifest} />
         <link rel="apple-touch-icon" href={pwa.appleIcon} />

@@ -1,14 +1,32 @@
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { createSupabaseServerClient } from '@/db/supabase-server';
 import { loadSession } from '@/lib/session';
+import { loadEntries } from '@/lib/initialData';
 import { BOOKING_PATH } from '@/lib/returnTo';
 import { isAdminRole } from './stores/useAuthStore';
 import ClientWrapper from './components/ClientWrapper';
 
 // `/` is Protokolle; `/?app=f` opens Finanzen. Booking lives at /booking.
-// The session is loaded here and rendered into the HTML, so the client starts
-// with it instead of fetching /api/auth/session first.
+// The session — and for Protokolle the entries — are loaded here, in parallel,
+// and rendered into the HTML: the app shows content with the first response
+// instead of waiting for (possibly cold) API functions afterwards.
 export default async function Home({ searchParams }) {
-  const [{ app }, session] = await Promise.all([searchParams, loadSession()]);
+  const { app } = await searchParams;
+  const initialApp = app === 'f' ? 'f' : 'p';
+  const workspaceId = (await cookies()).get('workspace_id')?.value;
+
+  const [session, initialEntries] = await Promise.all([
+    loadSession(),
+    // RLS returns nothing to a non-member, so starting before the session
+    // check is safe; a failure just leaves the loading to the client.
+    initialApp === 'p' && workspaceId
+      ? createSupabaseServerClient()
+          .then((supabase) => loadEntries(supabase, workspaceId))
+          .then((data) => data.items)
+          .catch(() => null)
+      : null,
+  ]);
 
   if (!session.user) redirect('/login');
   // The workspace cookie points at a workspace the user is no longer in.
@@ -17,6 +35,10 @@ export default async function Home({ searchParams }) {
   if (!isAdminRole(session.role)) redirect(BOOKING_PATH);
 
   return (
-    <ClientWrapper initialApp={app === 'f' ? 'f' : 'p'} initialSession={session} />
+    <ClientWrapper
+      initialApp={initialApp}
+      initialSession={session}
+      initialEntries={initialEntries}
+    />
   );
 }

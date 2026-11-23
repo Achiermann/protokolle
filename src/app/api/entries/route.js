@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
 import { cookies } from "next/headers";
 import { reconcileEntryTodos, reconcileEntryZiele } from "@/lib/todoSync";
-import { sweepDueEntries } from "@/lib/posteingangSweep";
+import { loadEntries } from "@/lib/initialData";
 
 // GET /api/entries
 export async function GET() {
@@ -20,58 +20,11 @@ export async function GET() {
     }
 
     const supabase = await createSupabaseServerClient();
-    const { data, error, count } = await supabase
-      .schema("protokoll_app")
-      .from("entries")
-      .select("*", { count: "exact" })
-      .eq("workspace_id", workspaceId)
-      .order("date_modified", { ascending: false });
-
-    if (error) {
-      throw error;
-    }
-
-    const entries = data || [];
-
-    // Traktanden whose planned date has arrived move into the Posteingang.
-    // Non-fatal: a failed sweep must not break the list.
-    try {
-      const moved = await sweepDueEntries(supabase, { workspaceId, entries });
-      const movedById = new Map(moved.map((m) => [m.id, m]));
-      for (const entry of entries) {
-        const move = movedById.get(entry.id);
-        if (!move) continue;
-        entry.in_posteingang = true;
-        entry.posteingang_position = move.position;
-        entry.auto_posteingang_at = move.movedAt;
-      }
-    } catch (sweepError) {
-      console.error("Posteingang sweep failed:", sweepError);
-    }
-
-    const creatorIds = [
-      ...new Set(entries.map((e) => e.created_by).filter(Boolean)),
-    ];
-
-    if (creatorIds.length > 0) {
-      const { data: profiles } = await supabase
-        .schema("protokoll_app")
-        .from("profiles")
-        .select("id, name, email")
-        .in("id", creatorIds);
-
-      const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
-      for (const entry of entries) {
-        const profile = profileMap.get(entry.created_by);
-        entry.created_by_name =
-          profile?.name ||
-          (profile?.email ? profile.email.split("@")[0] : null);
-      }
-    }
+    const { items, total } = await loadEntries(supabase, workspaceId);
 
     return NextResponse.json({
-      items: entries,
-      total: count || 0,
+      items,
+      total,
       page: 1,
       pageSize: 20,
     });

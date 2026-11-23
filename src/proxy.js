@@ -41,6 +41,17 @@ export async function proxy(request) {
     ? BOOKING_PATH
     : safeNext(request.nextUrl.searchParams.get('next'));
 
+  // Keep-warm ping (pg_cron, every few minutes): let it reach the page so the
+  // page's function and route module stay loaded. Only for the app pages,
+  // which redirect an unauthenticated request to /login themselves.
+  if (
+    !user &&
+    request.headers.get('x-warmup') === '1' &&
+    (pathname === '/' || pathname === BOOKING_PATH)
+  ) {
+    return supabaseResponse;
+  }
+
   if (!user && !isPublicRoute) {
     return NextResponse.redirect(new URL(withNext('/login', next), request.url));
   }

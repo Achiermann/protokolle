@@ -1,0 +1,100 @@
+import { sweepDueEntries } from "@/lib/posteingangSweep";
+
+// Server-only loaders for the data a view needs at start. Shared by the API
+// routes (client refetches) and the pages, which render the result straight
+// into the HTML so the app shows content without a second request.
+
+// All entries of the workspace, newest first, with the Posteingang sweep
+// applied and `created_by_name` resolved. Returns { items, total }.
+export async function loadEntries(supabase, workspaceId) {
+  const { data, error, count } = await supabase
+    .schema("protokoll_app")
+    .from("entries")
+    .select("*", { count: "exact" })
+    .eq("workspace_id", workspaceId)
+    .order("date_modified", { ascending: false });
+
+  if (error) {
+    throw error;
+  }
+
+  const entries = data || [];
+
+  // Traktanden whose planned date has arrived move into the Posteingang.
+  // Non-fatal: a failed sweep must not break the list.
+  try {
+    const moved = await sweepDueEntries(supabase, { workspaceId, entries });
+    const movedById = new Map(moved.map((m) => [m.id, m]));
+    for (const entry of entries) {
+      const move = movedById.get(entry.id);
+      if (!move) continue;
+      entry.in_posteingang = true;
+      entry.posteingang_position = move.position;
+      entry.auto_posteingang_at = move.movedAt;
+    }
+  } catch (sweepError) {
+    console.error("Posteingang sweep failed:", sweepError);
+  }
+
+  const creatorIds = [
+    ...new Set(entries.map((e) => e.created_by).filter(Boolean)),
+  ];
+
+  if (creatorIds.length > 0) {
+    const { data: profiles } = await supabase
+      .schema("protokoll_app")
+      .from("profiles")
+      .select("id, name, email")
+      .in("id", creatorIds);
+
+    const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
+    for (const entry of entries) {
+      const profile = profileMap.get(entry.created_by);
+      entry.created_by_name =
+        profile?.name || (profile?.email ? profile.email.split("@")[0] : null);
+    }
+  }
+
+  return { items: entries, total: count || 0 };
+}
+
+// Everything the Booking app (b) shows: venues, booking projects, their shows
+// and project members. RLS scopes it to what the caller may see.
+export async function loadBooking(supabase, workspaceId) {
+  const db = supabase.schema("protokoll_app");
+  // RLS scopes every query: admins get the whole workspace, members only
+  // the projects they were added to (and those projects' venues).
+  const [venues, projects, shows, members] = await Promise.all([
+    db
+      .from("booking_venues")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .order("name", { ascending: true }),
+    db
+      .from("booking_projects")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .order("created_at", { ascending: true }),
+    db
+      .from("booking_shows")
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .order("show_date", { ascending: true }),
+    db
+      .from("booking_project_members")
+      .select("project_id, user_id")
+      .eq("workspace_id", workspaceId),
+  ]);
+
+  const error = venues.error || projects.error || shows.error || members.error;
+  if (error) {
+    throw error;
+  }
+
+  return {
+    venues: venues.data || [],
+    projects: projects.data || [],
+    shows: shows.data || [],
+    projectMembers: members.data || [],
+  };
+}

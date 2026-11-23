@@ -4,6 +4,8 @@ import { useState } from "react";
 import dynamic from "next/dynamic";
 import { BOOKING_PATH } from "@/lib/returnTo";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
+import { useEntriesStore } from "../stores/useEntriesStore";
+import { useBookingStore } from "../stores/useBookingStore";
 import Sidebar from "./Sidebar";
 import AppSwitcher from "./AppSwitcher";
 import MobileTabBar from "./MobileTabBar";
@@ -69,7 +71,12 @@ const MEMBER_VIEWS = ["projekte-public", "members"];
 const appUrl = (app) =>
   app === "b" ? BOOKING_PATH : app === "f" ? "/?app=f" : "/";
 
-export default function ClientWrapper({ initialApp = "p", initialSession }) {
+export default function ClientWrapper({
+  initialApp = "p",
+  initialSession,
+  initialEntries,
+  initialBooking,
+}) {
   // *** VARIABLES ***
   const [activeApp, setActiveApp] = useState(initialApp);
   const [activeView, setActiveView] = useState(DEFAULT_VIEW[initialApp]);
@@ -83,9 +90,14 @@ export default function ClientWrapper({ initialApp = "p", initialSession }) {
   // singleton shared by all requests and must never hold a user. During
   // hydration zustand serves its initial state, so server and client markup
   // match; the seeded values arrive in the render right after.
+  // Entries / booking data rendered into the page are seeded the same way,
+  // marked fresh so the views don't refetch them right away.
   useState(() => {
-    if (typeof window === "undefined" || !initialSession) return;
-    useAuthStore.setState({ ...initialSession, loading: false });
+    if (typeof window === "undefined") return;
+    if (initialSession)
+      useAuthStore.setState({ ...initialSession, loading: false });
+    if (initialEntries) useEntriesStore.getState().seedEntries(initialEntries);
+    if (initialBooking) useBookingStore.getState().seedBooking(initialBooking);
   });
   // The prop covers the server render and hydration; afterwards the store
   // is the source of truth.

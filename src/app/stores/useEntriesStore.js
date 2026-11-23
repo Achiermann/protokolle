@@ -1,11 +1,12 @@
-import { create } from 'zustand';
-import { shareInflight } from '@/lib/shareInflight';
-import { pingWorkspaceChange } from '@/db/supabase-browser';
+import { create } from "zustand";
+import { isFresh, shareInflight } from "@/lib/shareInflight";
+import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 export const useEntriesStore = create((set, get) => ({
   // *** VARIABLES ***
   entries: [],
   loaded: false, // whether entries have been fetched at least once this session
+  loadedAt: 0, // when they last arrived (fetch or seed)
   loading: false, // true only during the very first (foreground) load
   error: null,
 
@@ -17,12 +18,17 @@ export const useEntriesStore = create((set, get) => ({
   fetchEntries: async ({ silent = false } = {}) => {
     if (!silent) set({ loading: true, error: null });
     try {
-      const response = await fetch('/api/entries');
+      const response = await fetch("/api/entries");
       if (!response.ok) {
-        throw new Error('Failed to fetch entries');
+        throw new Error("Failed to fetch entries");
       }
       const data = await response.json();
-      set({ entries: data.items || [], loaded: true, loading: false });
+      set({
+        entries: data.items || [],
+        loaded: true,
+        loadedAt: Date.now(),
+        loading: false,
+      });
     } catch (error) {
       if (silent) return; // keep the cached entries visible on a background failure
       set({ error: error.message, loading: false });
@@ -32,26 +38,38 @@ export const useEntriesStore = create((set, get) => ({
   // Called by views on mount. Shows the spinner only on the first ever load;
   // afterwards it returns the cached entries instantly and revalidates silently.
   ensureEntries: shareInflight(() => {
+    if (isFresh(get().loadedAt)) return undefined;
     if (get().loaded) {
       return get().fetchEntries({ silent: true });
     }
     return get().fetchEntries();
   }),
 
+  // Entries rendered into the page by the server (see app/page.js).
+  seedEntries: (entries) =>
+    set({ entries, loaded: true, loadedAt: Date.now(), loading: false }),
+
   // Clear the cache so the next view forces a fresh foreground load.
   // Used when switching workspace (entries are scoped per workspace).
-  resetEntries: () => set({ entries: [], loaded: false, loading: false, error: null }),
+  resetEntries: () =>
+    set({
+      entries: [],
+      loaded: false,
+      loadedAt: 0,
+      loading: false,
+      error: null,
+    }),
 
   addEntry: async (entry) => {
     set({ error: null });
     try {
-      const response = await fetch('/api/entries', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const response = await fetch("/api/entries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(entry),
       });
       if (!response.ok) {
-        throw new Error('Failed to create entry');
+        throw new Error("Failed to create entry");
       }
       const data = await response.json();
       set((state) => ({
@@ -69,17 +87,17 @@ export const useEntriesStore = create((set, get) => ({
     set({ error: null });
     try {
       const response = await fetch(`/api/entries/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(updates),
       });
       if (!response.ok) {
-        throw new Error('Failed to update entry');
+        throw new Error("Failed to update entry");
       }
       const data = await response.json();
       set((state) => ({
         entries: state.entries.map((entry) =>
-          entry.id === id ? data.item : entry
+          entry.id === id ? data.item : entry,
         ),
       }));
       pingWorkspaceChange();
@@ -101,7 +119,7 @@ export const useEntriesStore = create((set, get) => ({
       entries: previousEntries.map((entry) =>
         positionsById[entry.id] === undefined
           ? entry
-          : { ...entry, posteingang_position: positionsById[entry.id] }
+          : { ...entry, posteingang_position: positionsById[entry.id] },
       ),
       error: null,
     });
@@ -109,14 +127,14 @@ export const useEntriesStore = create((set, get) => ({
       await Promise.all(
         Object.entries(positionsById).map(async ([id, position]) => {
           const response = await fetch(`/api/entries/${id}`, {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ posteingang_position: position }),
           });
           if (!response.ok) {
-            throw new Error('Failed to save order');
+            throw new Error("Failed to save order");
           }
-        })
+        }),
       );
       pingWorkspaceChange();
     } catch (error) {
@@ -129,10 +147,10 @@ export const useEntriesStore = create((set, get) => ({
     set({ error: null });
     try {
       const response = await fetch(`/api/entries/${id}`, {
-        method: 'DELETE',
+        method: "DELETE",
       });
       if (!response.ok) {
-        throw new Error('Failed to delete entry');
+        throw new Error("Failed to delete entry");
       }
       set((state) => ({
         entries: state.entries.filter((entry) => entry.id !== id),

@@ -1,7 +1,6 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto:wght@400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@400;500;600;700&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=BJCree:wght@400;500;600;700&family=Nabla&family=Playwrite+NZ+Guides&display=swap");
-@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap");
+/* Web fonts are loaded by a <link> in app/layout.js (one request, with
+   preconnect) — an @import here would only start after this file loaded. */
+
 /* ================================
    DESIGN TOKENS
    ================================ */

@@ -12,3 +12,10 @@ export function shareInflight(load) {
     return inflight;
   };
 }
+
+// Data that arrived this recently (e.g. rendered into the page by the server)
+// is not refetched when a view mounts; focus, poll and realtime refetches
+// still keep it current.
+const FRESH_MS = 30 * 1000;
+export const isFresh = (loadedAt) =>
+  Boolean(loadedAt) && Date.now() - loadedAt < FRESH_MS;

@@ -32,9 +32,14 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+// Google Fonts: the stylesheet URL is fixed and the font files are
+// immutable, so both can be served from the cache as well.
+const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
+
 const isStaticAsset = (url) =>
-  url.origin === self.location.origin &&
-  (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/'));
+  (url.origin === self.location.origin &&
+    (url.pathname.startsWith('/_next/static/') || url.pathname.startsWith('/icons/'))) ||
+  FONT_HOSTS.includes(url.hostname);
 
 async function trimStaticCache(cache) {
   const keys = await cache.keys();
@@ -49,7 +54,9 @@ async function cacheFirst(request) {
   const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
-  if (response.ok) {
+  // The font stylesheet is fetched without CORS, so its response is opaque
+  // (status 0) — still a valid response to cache.
+  if (response.ok || response.type === 'opaque') {
     cache
       .put(request, response.clone())
       .then(() => trimStaticCache(cache))

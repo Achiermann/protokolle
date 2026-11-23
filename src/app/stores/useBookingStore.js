@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { shareInflight } from "@/lib/shareInflight";
+import { isFresh, shareInflight } from "@/lib/shareInflight";
 
 // Client source of truth for the booking app (b): venues, booking projects
 // and shows of the active workspace, fetched together from /api/booking.
@@ -11,6 +11,7 @@ export const useBookingStore = create((set, get) => ({
   // { project_id, user_id } — non-admins who may see a project.
   projectMembers: [],
   loaded: false,
+  loadedAt: 0, // when the data last arrived (fetch or seed)
   loading: false,
   error: null,
 
@@ -29,6 +30,7 @@ export const useBookingStore = create((set, get) => ({
         shows: data.shows || [],
         projectMembers: data.projectMembers || [],
         loaded: true,
+        loadedAt: Date.now(),
         loading: false,
       });
     } catch (error) {
@@ -39,11 +41,24 @@ export const useBookingStore = create((set, get) => ({
 
   // Spinner only on the first ever load; afterwards revalidate silently.
   ensureBooking: shareInflight(() => {
+    if (isFresh(get().loadedAt)) return undefined;
     if (get().loaded) {
       return get().fetchBooking({ silent: true });
     }
     return get().fetchBooking();
   }),
+
+  // Data rendered into the page by the server (see app/booking/page.js).
+  seedBooking: (data) =>
+    set({
+      venues: data.venues || [],
+      projects: data.projects || [],
+      shows: data.shows || [],
+      projectMembers: data.projectMembers || [],
+      loaded: true,
+      loadedAt: Date.now(),
+      loading: false,
+    }),
 
   resetBooking: () =>
     set({
@@ -52,6 +67,7 @@ export const useBookingStore = create((set, get) => ({
       shows: [],
       projectMembers: [],
       loaded: false,
+      loadedAt: 0,
       loading: false,
       error: null,
     }),
