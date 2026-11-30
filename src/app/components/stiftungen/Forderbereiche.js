@@ -1,17 +1,42 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { getFoerderungen } from '../../../data/foerderstellen';
-import '../../../styles/stiftungen/forderbereiche.css';
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink } from "lucide-react";
+import { getFoerderungen } from "../../../data/foerderstellen";
+import { formatDate } from "../booking/bookingFormat";
+import "../../../styles/entry-list.css";
+import "../../../styles/booking/booking.css";
+import "../../../styles/stiftungen/forderbereiche.css";
 
 const PROJEKTE_OPTIONS = [
-  'Konzerttournee Inland',
-  'Konzerttournee Ausland',
-  'Tonträgerproduktion',
-  'Promotion und Diffusion',
+  "Konzerttournee Inland",
+  "Konzerttournee Ausland",
+  "Tonträgerproduktion",
+  "Promotion und Diffusion",
 ];
 
-const ÜBERGREIFEND = 'Übergreifend';
+const ÜBERGREIFEND = "Übergreifend";
+
+// "Projektförderung … (laufend, 3 Monate vor Projektstart)" → name + note,
+// so the note gets its own "Eingabe" column.
+const splitFormat = (format) => {
+  const match = /^(.*?)\s*\(([^()]*)\)$/.exec(format || "");
+  return match
+    ? { name: match[1], note: match[2] }
+    : { name: format || "", note: null };
+};
+
+// Where a program applies: city, else canton, else nationwide.
+const regionLabel = (item) =>
+  item.stadt
+    ? `${item.stadt} (${item.kanton})`
+    : item.kanton
+      ? `Kanton ${item.kanton}`
+      : "Schweiz";
+
+// "https://www.zh.ch/de/…" → "zh.ch"
+const hostLabel = (url) =>
+  url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
 
 function buildKantonOptions(items) {
   const set = new Set();
@@ -32,7 +57,9 @@ function applyFilters(items, activeKantons, activeProjekte) {
       if (!activeKantons.has(itemKanton)) return false;
     }
     if (activeProjekte.size > 0) {
-      const bereiche = Array.isArray(item.förderbereiche) ? item.förderbereiche : [];
+      const bereiche = Array.isArray(item.förderbereiche)
+        ? item.förderbereiche
+        : [];
       const hasOverlap = bereiche.some((b) => activeProjekte.has(b));
       if (!hasOverlap) return false;
     }
@@ -47,10 +74,24 @@ export default function Forderbereiche() {
   const [activeKantons, setActiveKantons] = useState(() => new Set());
   const [activeProjekte, setActiveProjekte] = useState(() => new Set());
 
+  // The column header sticks under the sticky toolbar (as in Venues).
+  const toolbarRef = useRef(null);
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+
   const kantonOptions = buildKantonOptions(items);
   const filtered = applyFilters(items, activeKantons, activeProjekte);
 
   // *** FUNCTIONS/HANDLERS ***
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return undefined;
+    const measure = () => setToolbarHeight(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const toggle = (set, value, setter) => {
     const next = new Set(set);
     if (next.has(value)) next.delete(value);
@@ -59,45 +100,45 @@ export default function Forderbereiche() {
   };
 
   return (
-    <div className="forderbereiche">
-      <div className="forderbereiche-header">
-        <h2 className="section-title">Förderbereiche</h2>
-      </div>
-
-      <div className="forderbereiche-table">
-        <div className="forderbereiche-headings">
-          <span>Kanton</span>
-          <span>Projekte</span>
+    <div className="entry-list forderbereiche">
+      {/* Same two-row rider as the Booking app (Booking · Shows · Tourplan
+          with its second row): first row Kanton, second row Projekte.
+          Tabs toggle independently — several can be active per row. */}
+      <div className="entry-list-toolbar booking-toolbar" ref={toolbarRef}>
+        <div className="entry-list-header">
+          <h2 className="section-title">Förderbereiche</h2>
         </div>
-        <div className="forderbereiche-grid">
-          <div className="forderbereiche-col">
-            {kantonOptions.map((kanton) => (
-              <button
-                key={kanton}
-                type="button"
-                className={`forderbereiche-tile ${
-                  activeKantons.has(kanton) ? 'forderbereiche-tile-active' : ''
-                }`}
-                onClick={() => toggle(activeKantons, kanton, setActiveKantons)}
-              >
-                {kanton}
-              </button>
-            ))}
-          </div>
-          <div className="forderbereiche-col">
-            {PROJEKTE_OPTIONS.map((projekt) => (
-              <button
-                key={projekt}
-                type="button"
-                className={`forderbereiche-tile ${
-                  activeProjekte.has(projekt) ? 'forderbereiche-tile-active' : ''
-                }`}
-                onClick={() => toggle(activeProjekte, projekt, setActiveProjekte)}
-              >
-                {projekt}
-              </button>
-            ))}
-          </div>
+
+        <div className="booking-tabs" role="group" aria-label="Kanton">
+          {kantonOptions.map((kanton) => (
+            <button
+              key={kanton}
+              type="button"
+              aria-pressed={activeKantons.has(kanton)}
+              className={`booking-tab booking-tab-even ${activeKantons.has(kanton) ? "active" : ""}`}
+              onClick={() => toggle(activeKantons, kanton, setActiveKantons)}
+            >
+              {kanton}
+            </button>
+          ))}
+        </div>
+
+        <div
+          className="booking-tabs booking-show-tabs"
+          role="group"
+          aria-label="Projekte"
+        >
+          {PROJEKTE_OPTIONS.map((projekt) => (
+            <button
+              key={projekt}
+              type="button"
+              aria-pressed={activeProjekte.has(projekt)}
+              className={`booking-tab booking-tab-even ${activeProjekte.has(projekt) ? "active" : ""}`}
+              onClick={() => toggle(activeProjekte, projekt, setActiveProjekte)}
+            >
+              {projekt}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -106,18 +147,59 @@ export default function Forderbereiche() {
           <p className="forderbereiche-empty">Keine passenden Förderstellen.</p>
         )}
         {filtered.length > 0 && (
-          <ul className="forderbereiche-list">
-            {filtered.map((item) => (
-              <li key={item.id} className="forderbereiche-list-item">
-                <div className="forderbereiche-list-item-name">{item.förderstelle}</div>
-                <div className="forderbereiche-list-item-meta">
-                  {item.förderformat || '—'}
-                  {item.kanton && ` · ${item.kanton}`}
-                  {item.stadt && ` · ${item.stadt}`}
-                </div>
-              </li>
-            ))}
-          </ul>
+          <div
+            className="booking-venues-scroll booking-venues-sticky"
+            style={{ "--venues-head-top": `${toolbarHeight}px` }}
+          >
+            <table className="entry-list-table booking-venues-table forderbereiche-table">
+              <thead>
+                <tr>
+                  <th>Stelle</th>
+                  <th>Fördergefäss</th>
+                  <th className="booking-venue-geo">Region</th>
+                  <th>Nächste Eingabefrist</th>
+                  <th>Eingabe</th>
+                  <th>Website</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((item) => {
+                  const { name, note } = splitFormat(item.förderformat);
+                  const nextDeadline = item.eingabefristen?.[0];
+                  return (
+                    <tr key={item.id} className="entry-list-table-row">
+                      <td className="booking-venue-name">
+                        {item.förderstelle}
+                      </td>
+                      <td>{name || "—"}</td>
+                      <td className="booking-venue-geo">{regionLabel(item)}</td>
+                      <td className="forderbereiche-frist">
+                        {item.eingabefristen === null
+                          ? "laufend"
+                          : nextDeadline
+                            ? formatDate(nextDeadline)
+                            : "noch offen"}
+                      </td>
+                      <td className="booking-muted">{note || "—"}</td>
+                      <td>
+                        {item.source_url && (
+                          <a
+                            className="booking-link"
+                            href={item.source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <ExternalLink size={14} />
+                            {hostLabel(item.source_url)}
+                          </a>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>

@@ -4,7 +4,14 @@ import { useMemo } from "react";
 import toast from "react-hot-toast";
 import { FileDown, Trash } from "lucide-react";
 import { useBookingStore } from "../../stores/useBookingStore";
-import { CHECKLISTS, NEW_VENUE_NAME } from "@/lib/bookingFields";
+import {
+  CHECKLISTS,
+  DEFAULT_VENUE_COUNTRY,
+  NEW_VENUE_NAME,
+  VENUE_COUNTRIES,
+  VENUE_REGIONS,
+  regionLabel,
+} from "@/lib/bookingFields";
 import EditableField from "./EditableField";
 import {
   formatDateShort,
@@ -13,7 +20,7 @@ import {
   splitColumns,
   splitLines,
 } from "./bookingFormat";
-import ScheduleEditor from "./ScheduleEditor";
+import { ScheduleField } from "./ScheduleEditor";
 
 // Every editable field of the Intern sheet, grouped like the Public sheet.
 // source: which row the value lives on — the show, or its venue (shared by
@@ -166,6 +173,15 @@ export default function InternSheet({
     }
   };
 
+  // A new country invalidates the region (a Kanton is no Bundesland).
+  const handleCountryChange = async (country) => {
+    try {
+      await updateVenue(venue.id, { country, canton: null });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
   // An untouched placeholder venue (from "+ Neuer Gig") that no gig uses any
   // more is removed, so swapping in an existing venue leaves no clutter.
   const isUnusedPlaceholder = (v) =>
@@ -232,7 +248,7 @@ export default function InternSheet({
     if (field.display === "schedule") {
       return (
         <div key={field.key} className="booking-edit-bare">
-          <ScheduleEditor
+          <ScheduleField
             items={show.schedule_items}
             onSave={save("show", "schedule_items")}
           />
@@ -326,6 +342,39 @@ export default function InternSheet({
             ))}
           </select>
         </label>
+        {venue && (
+          <label className="booking-venue-picker">
+            Land
+            <select
+              value={venue.country || DEFAULT_VENUE_COUNTRY}
+              onChange={(e) => handleCountryChange(e.target.value)}
+            >
+              {VENUE_COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.code} – {c.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {venue && VENUE_REGIONS[venue.country || DEFAULT_VENUE_COUNTRY] && (
+          <label className="booking-venue-picker">
+            {regionLabel(venue.country || DEFAULT_VENUE_COUNTRY)}
+            <select
+              value={venue.canton || ""}
+              onChange={(e) => save("venue", "canton")(e.target.value || null)}
+            >
+              <option value="">–</option>
+              {VENUE_REGIONS[venue.country || DEFAULT_VENUE_COUNTRY].values.map(
+                (c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        )}
       </div>
       <header className="booking-sheet-header">
         <div className="booking-sheet-header-text">

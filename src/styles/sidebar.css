@@ -1,11 +1,15 @@
+/* Pinned to the viewport instead of height: 100vh — under the root zoom
+   (main.css) Chrome shrinks vh by the zoom factor while WebKit does not;
+   inset: 0 fills the viewport in both. */
 .layout-container {
   display: flex;
-  height: 100vh;
+  position: fixed;
+  inset: 0;
 }
 
 .sidebar {
   width: 270px;
-  height: 100vh;
+  height: 100%;
   position: sticky;
   top: 0;
   /* background-color: var(--color-brand); */
@@ -169,7 +173,7 @@
 
 .main-content,
 .main-content * {
-  font-family: Menlo, Monaco, "Courier New", monospace;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
 }
 
 .main-content {
@@ -179,7 +183,7 @@
   padding: 0 var(--space-6) var(--space-6);
   overflow-y: auto;
   background-color: var(--color-surface);
-  border-radius: var(--radius-lg);
+  border-radius: var(--radius-btn);
   box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
   /* top margin matches the sidebar's 10px so both cards align */
   margin: 10px 20px 0 20px;
@@ -196,6 +200,7 @@
      is respected by iOS Safari, which ignores overflow-x on html/body. */
   .layout-container {
     display: block;
+    position: static;
     height: auto;
     min-height: 100vh;
     overflow-x: clip;
@@ -241,4 +246,12 @@
   .main-content > * {
     padding-top: 0;
   }
+}
+
+/* Second-level entry (Booking › Projekte › Vergangen): text lines up with
+   the parent's label, past its icon. */
+.sidebar-button.sidebar-subbutton {
+  height: 2.25rem;
+  padding-left: calc(var(--space-4) + 20px + var(--space-3));
+  font-size: 0.875rem;
 }

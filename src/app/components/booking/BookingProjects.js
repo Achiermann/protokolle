@@ -1,20 +1,77 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
-import { FileDown, Plus } from "lucide-react";
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  FileDown,
+  Mail,
+  Phone,
+  Plus,
+  X,
+} from "lucide-react";
+import { NEW_VENUE_NAME } from "@/lib/bookingFields";
 import { useBookingStore } from "../../stores/useBookingStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import ShowDetail from "./Tourplan";
 import InternSheet from "./InternSheet";
 import ProjectPanel from "./ProjectPanel";
-import { showTabLabel } from "./bookingFormat";
+import EditableField from "./EditableField";
+import NoteClip from "./NoteClip";
+import { formatDate, showTabLabel, showTitle } from "./bookingFormat";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 
-// Karteikarten of a project. Only the Tourplan exists so far; it is offered
-// for tours.
-const TABS = [{ key: "tourplan", label: "Tourplan", kinds: ["tour"] }];
+// Karteikarten of a project. `kinds` limits a tab to those project kinds;
+// without it the tab is offered for every project. `adminOnly` tabs are
+// hidden from non-admin members (they get Shows + Tourplan only).
+const TABS = [
+  { key: "booking", label: "Booking", adminOnly: true },
+  { key: "shows", label: "Shows" },
+  { key: "tourplan", label: "Tourplan", kinds: ["tour", "konzertphase"] },
+];
+
+// Second row under the Booking tab. Auswahl comes first and is the default.
+const BOOKING_VIEWS = [
+  { key: "selection", label: "Auswahl" },
+  { key: "all", label: "Alle Clubs / Festivals" },
+];
+
+// Where the user last was (project, tab, gig, Booking sub-view), so coming
+// back to Projekte reopens that spot instead of the Tourplan. Per browser;
+// stale ids fall back to the usual defaults below.
+const NAV_STORAGE_KEY = "booking-projects-nav";
+
+// Projekte and Vergangen remember their spot separately.
+const navKey = (scope) =>
+  scope === "past" ? `${NAV_STORAGE_KEY}-past` : NAV_STORAGE_KEY;
+
+const readNav = (scope) => {
+  try {
+    return JSON.parse(localStorage.getItem(navKey(scope))) || {};
+  } catch {
+    return {};
+  }
+};
+
+// Booking › Auswahl: Status of a venue within the project. `since` is the
+// word before the date the status was set ("am 30.11.26"); none = no date.
+const VENUE_STATUSES = [
+  { key: "nicht_angeschrieben", label: "Nicht angeschrieben" },
+  { key: "angeschrieben", label: "Angeschrieben", since: "am" },
+  { key: "nachgehakt", label: "Nachgehakt", since: "am" },
+  { key: "im_kontakt", label: "Im Kontakt", since: "seit" },
+  { key: "zusage", label: "Zusage", since: "am" },
+  { key: "absage", label: "Absage", since: "am" },
+];
+
+// 2026-11-30 → 30.11.26
+const formatShortDate = (iso) => {
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}.${y.slice(2)}`;
+};
 
 const todayIso = () => {
   const d = new Date();
@@ -22,11 +79,25 @@ const todayIso = () => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
 
-// mode "public": the read-only sheet (what non-admin members see).
-// mode "intern": the same sheet with every value editable (admins only).
-export default function BookingProjects({ mode = "public" }) {
+// mode "public": the read-only sheet (non-admin members).
+// mode "intern": the same sheet with every value click-to-edit plus the
+// admin-only fields — what admins always get (set in ClientWrapper).
+// scope "current": projects whose Zeitraum hasn't ended (or has no end).
+// scope "past": projects whose end date lies in the past (Sidebar ›
+// Projekte › Vergangen).
+export default function BookingProjects({
+  mode = "public",
+  scope = "current",
+}) {
   // *** VARIABLES ***
-  const projects = useBookingStore((state) => state.projects);
+  const allProjects = useBookingStore((state) => state.projects);
+  const isPastScope = scope === "past";
+  const projects = useMemo(() => {
+    const today = todayIso();
+    return allProjects.filter(
+      (p) => Boolean(p.end_date && p.end_date < today) === isPastScope,
+    );
+  }, [allProjects, isPastScope]);
   const shows = useBookingStore((state) => state.shows);
   const venues = useBookingStore((state) => state.venues);
   const loading = useBookingStore((state) => state.loading);
@@ -34,25 +105,100 @@ export default function BookingProjects({ mode = "public" }) {
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
   const createProject = useBookingStore((state) => state.createProject);
   const createShow = useBookingStore((state) => state.createShow);
+  const setProjectSelectedVenues = useBookingStore(
+    (state) => state.setProjectSelectedVenues,
+  );
+  const projectVenues = useBookingStore((state) => state.projectVenues);
+  const updateProjectVenue = useBookingStore(
+    (state) => state.updateProjectVenue,
+  );
   const isIntern = mode === "intern";
   const workspaceName = useAuthStore((state) => state.workspace?.name) || "";
 
-  const [selectedProjectId, setSelectedProjectId] = useState(null);
-  const [activeTab, setActiveTab] = useState("tourplan");
-  const [selectedShowId, setSelectedShowId] = useState(null);
+  const [savedNav] = useState(() => readNav(scope));
+  const [selectedProjectId, setSelectedProjectId] = useState(
+    savedNav.projectId ?? null,
+  );
+  const [activeTab, setActiveTab] = useState(
+    "tab" in savedNav ? savedNav.tab : "tourplan",
+  );
+  const [selectedShowId, setSelectedShowId] = useState(savedNav.showId ?? null);
+  const [bookingView, setBookingView] = useState(
+    BOOKING_VIEWS.some((v) => v.key === savedNav.bookingView)
+      ? savedNav.bookingView
+      : "selection",
+  );
+  // Where each project was left: { [projectId]: { tab, bookingView, showId } }.
+  // Switching to a project returns there; the overview (tab null) is never
+  // stored, it only opens by clicking the already active project.
+  const [projectNav, setProjectNav] = useState(() =>
+    savedNav.perProject && typeof savedNav.perProject === "object"
+      ? savedNav.perProject
+      : {},
+  );
   const [pdfBusy, setPdfBusy] = useState(false);
   const [creating, setCreating] = useState(false);
 
   const project =
     projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
   const tabs = project
-    ? TABS.filter((t) => t.kinds.includes(project.kind))
+    ? TABS.filter(
+        (t) =>
+          (!t.kinds || t.kinds.includes(project.kind)) &&
+          (!t.adminOnly || isIntern),
+      )
     : [];
-  const tab = tabs.find((t) => t.key === activeTab) || tabs[0] || null;
+  // activeTab null = no tab chosen: the project overview (Intern only),
+  // reached by clicking a project pill.
+  const tab =
+    activeTab === null && isIntern
+      ? null
+      : tabs.find((t) => t.key === activeTab) || tabs[0] || null;
 
   const venueById = useMemo(
     () => new Map(venues.map((v) => [v.id, v])),
     [venues],
+  );
+
+  // Booking › Alle Clubs: venues in the project's Territorium, by name.
+  // Untouched "+ Neuer Gig" placeholder venues are left out.
+  const territories = project?.territories ?? [];
+  const territoryKey = territories.join(",");
+  const territoryVenues = useMemo(() => {
+    const codes = territoryKey ? territoryKey.split(",") : [];
+    // Only relevant venues (Venues › Relevant ✓) inside the Territorium.
+    return venues
+      .filter(
+        (v) =>
+          codes.includes(v.country) &&
+          v.relevant !== false &&
+          v.name !== NEW_VENUE_NAME,
+      )
+      .sort((a, b) => a.name.localeCompare(b.name, "de-CH"));
+  }, [venues, territoryKey]);
+
+  // Booking › Auswahl: the venues switched on in Alle Clubs — same list,
+  // same layout, only the selected ones (still limited to the Territorium).
+  const selectedVenueIds = useMemo(
+    () => new Set(project?.selected_venues ?? []),
+    [project?.selected_venues],
+  );
+  const listedVenues =
+    bookingView === "selection"
+      ? territoryVenues.filter((v) => selectedVenueIds.has(v.id))
+      : territoryVenues;
+  // Switches only in Alle Clubs (admins); Auswahl is a plain list.
+  const showVenueSwitch = isIntern && bookingView === "all";
+  // Auswahl adds Kommentar · Status · Feedback (per project × venue).
+  const isSelectionView = bookingView === "selection";
+  const venueStateById = useMemo(
+    () =>
+      new Map(
+        projectVenues
+          .filter((r) => r.project_id === project?.id)
+          .map((r) => [r.venue_id, r]),
+      ),
+    [projectVenues, project?.id],
   );
   const projectShows = useMemo(
     () =>
@@ -81,20 +227,161 @@ export default function BookingProjects({ mode = "public" }) {
     ensureBooking();
   }, [ensureBooking]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        navKey(scope),
+        JSON.stringify({
+          projectId: selectedProjectId,
+          tab: activeTab,
+          showId: selectedShowId,
+          bookingView,
+          perProject: projectNav,
+        }),
+      );
+    } catch {
+      // storage blocked (private mode): just don't remember
+    }
+  }, [
+    scope,
+    selectedProjectId,
+    activeTab,
+    selectedShowId,
+    bookingView,
+    projectNav,
+  ]);
+
+  // Remember where the current project is (not while its overview is open).
+  const currentProjectId = project?.id;
+  useEffect(() => {
+    if (!currentProjectId || activeTab === null) return;
+    setProjectNav((prev) => {
+      const saved = prev[currentProjectId];
+      if (
+        saved?.tab === activeTab &&
+        saved?.bookingView === bookingView &&
+        saved?.showId === selectedShowId
+      )
+        return prev;
+      return {
+        ...prev,
+        [currentProjectId]: {
+          tab: activeTab,
+          bookingView,
+          showId: selectedShowId,
+        },
+      };
+    });
+  }, [currentProjectId, activeTab, bookingView, selectedShowId]);
+
+  // Switch in the first column: adds/removes a venue from the Auswahl.
+  const handleToggleVenue = async (venueId) => {
+    if (!project) return;
+    const current = project.selected_venues ?? [];
+    const next = current.includes(venueId)
+      ? current.filter((id) => id !== venueId)
+      : [...current, venueId];
+    try {
+      await setProjectSelectedVenues(project.id, next);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  // Every Auswahl row has an arrow that unfolds an info box with the
+  // Kommentar (no column of its own) and the Feedback in full. The overflow
+  // report of the clipped Feedback cell is kept for NoteClip.
+  const [noteOverflow, setNoteOverflow] = useState({});
+  const [expandedVenues, setExpandedVenues] = useState(() => new Set());
+  const reportOverflow = useCallback((venueId, field, cut) => {
+    setNoteOverflow((prev) =>
+      Boolean(prev[venueId]?.[field]) === cut
+        ? prev
+        : { ...prev, [venueId]: { ...prev[venueId], [field]: cut } },
+    );
+  }, []);
+  const toggleExpanded = (venueId) =>
+    setExpandedVenues((prev) => {
+      const next = new Set(prev);
+      if (next.has(venueId)) next.delete(venueId);
+      else next.add(venueId);
+      return next;
+    });
+
+  const saveVenueState = async (venueId, updates) => {
+    if (!project) return;
+    try {
+      await updateProjectVenue(project.id, venueId, updates);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  // Every status except "Nicht angeschrieben" stamps today's date; back to
+  // "Nicht angeschrieben" clears it.
+  // "Zusage" also puts a show at that venue into the project (unless it
+  // already has one there), dated at the project's start or today — the real
+  // date gets set in the Tourplan / Shows afterwards.
+  const handleStatusChange = async (venueId, status) => {
+    await saveVenueState(venueId, {
+      status,
+      contacted_on: status === "nicht_angeschrieben" ? null : todayIso(),
+    });
+    if (status !== "zusage" || !project) return;
+    const hasShow = shows.some(
+      (s) => s.project_id === project.id && s.venue_id === venueId,
+    );
+    if (hasShow) return;
+    try {
+      await createShow(project.id, project.start_date || todayIso(), venueId);
+      toast.success("Show bei den Shows eingefügt");
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
   const handleProjectChange = (id) => {
     setSelectedProjectId(id);
     setSelectedShowId(null);
   };
 
+  // Project pills:
+  //  - another project → back to where it was left (tab, Booking view, show);
+  //    a project never opened keeps the current tab.
+  //  - the active project again → its overview (name, Territorium, Zugriff).
+  //    Members without admin rights have no overview.
+  const handleProjectClick = (id) => {
+    if (id === project?.id) {
+      if (isIntern) setActiveTab(null);
+      return;
+    }
+    const saved = projectNav[id];
+    setSelectedProjectId(id);
+    setSelectedShowId(saved?.showId ?? null);
+    if (saved) {
+      setActiveTab(saved.tab);
+      if (saved.bookingView) setBookingView(saved.bookingView);
+    } else if (activeTab === null) {
+      // Leaving an overview for a fresh project: use the last real tab.
+      setActiveTab(projectNav[project?.id]?.tab ?? "tourplan");
+    }
+  };
+
+  // Straight to a project's overview (a new project, to rename it).
+  const openProjectOverview = (id) => {
+    handleProjectChange(id);
+    if (isIntern) setActiveTab(null);
+  };
+
   // "Neues Projekt", "Neues Projekt 2", … — renamed afterwards in the panel.
   const handleNewProject = async () => {
-    const names = new Set(projects.map((p) => p.name));
+    const names = new Set(allProjects.map((p) => p.name));
     let name = "Neues Projekt";
     for (let n = 2; names.has(name); n += 1) name = `Neues Projekt ${n}`;
     setCreating(true);
     try {
       const item = await createProject(name);
-      handleProjectChange(item.id);
+      openProjectOverview(item.id); // straight to its overview, to rename it
     } catch (error) {
       toast.error(error.message);
     } finally {
@@ -149,10 +436,12 @@ export default function BookingProjects({ mode = "public" }) {
     <div className="entry-list booking">
       <div className="entry-list-toolbar booking-toolbar">
         <div className="entry-list-header">
-          <h2 className="section-title">Projekte</h2>
+          <h2 className="section-title">
+            {isPastScope ? "Vergangene Projekte" : "Projekte"}
+          </h2>
         </div>
 
-        {(projects.length > 0 || isIntern) && (
+        {(projects.length > 0 || (isIntern && !isPastScope)) && (
           <div className="booking-project-picker" role="tablist">
             {projects.map((p) => (
               <button
@@ -161,12 +450,12 @@ export default function BookingProjects({ mode = "public" }) {
                 role="tab"
                 aria-selected={project?.id === p.id}
                 className={`booking-project-pill ${project?.id === p.id ? "active" : ""}`}
-                onClick={() => handleProjectChange(p.id)}
+                onClick={() => handleProjectClick(p.id)}
               >
                 {p.name}
               </button>
             ))}
-            {isIntern && (
+            {isIntern && !isPastScope && (
               <button
                 type="button"
                 className="booking-project-pill booking-add-button"
@@ -188,7 +477,7 @@ export default function BookingProjects({ mode = "public" }) {
                 type="button"
                 role="tab"
                 aria-selected={tab?.key === t.key}
-                className={`booking-tab ${tab?.key === t.key ? "active" : ""}`}
+                className={`booking-tab booking-tab-even ${tab?.key === t.key ? "active" : ""}`}
                 onClick={() => setActiveTab(t.key)}
               >
                 {t.label}
@@ -231,10 +520,30 @@ export default function BookingProjects({ mode = "public" }) {
                 type="button"
                 role="tab"
                 aria-selected={selectedShow?.id === show.id}
-                className={`booking-tab ${selectedShow?.id === show.id ? "active" : ""}`}
+                className={`booking-tab booking-tab-even ${selectedShow?.id === show.id ? "active" : ""}`}
                 onClick={() => setSelectedShowId(show.id)}
               >
                 {showTabLabel(show, venueById.get(show.venue_id))}
+              </button>
+            ))}
+          </div>
+        )}
+        {tab?.key === "booking" && (
+          <div
+            className="booking-tabs booking-show-tabs"
+            role="tablist"
+            aria-label="Booking"
+          >
+            {BOOKING_VIEWS.map((v) => (
+              <button
+                key={v.key}
+                type="button"
+                role="tab"
+                aria-selected={bookingView === v.key}
+                className={`booking-tab booking-tab-even ${bookingView === v.key ? "active" : ""}`}
+                onClick={() => setBookingView(v.key)}
+              >
+                {v.label}
               </button>
             ))}
           </div>
@@ -243,12 +552,305 @@ export default function BookingProjects({ mode = "public" }) {
 
       {loading && !loaded && <p>Projekte werden geladen...</p>}
 
+      {/* Alle Clubs: every venue in the project's Territorium.
+          Auswahl: the same table, only the venues switched on. */}
+      {project &&
+        tab?.key === "booking" &&
+        (territories.length === 0 ? (
+          <div className="entry-list-empty">
+            <p>
+              {isIntern
+                ? "Noch kein Territorium gewählt — unten im Projekt die Länder anwählen."
+                : "Für dieses Projekt ist noch kein Territorium festgelegt."}
+            </p>
+          </div>
+        ) : territoryVenues.length === 0 ? (
+          <div className="entry-list-empty">
+            <p>
+              Keine relevanten Venues / Festivals in {territories.join(", ")}.
+            </p>
+          </div>
+        ) : listedVenues.length === 0 ? (
+          <div className="entry-list-empty">
+            <p>
+              {isIntern
+                ? "Noch nichts ausgewählt — unter Alle Clubs / Festivals per Schalter anwählen."
+                : "Noch nichts ausgewählt."}
+            </p>
+          </div>
+        ) : (
+          <div className="booking-venues-scroll">
+            <table
+              className={`entry-list-table booking-venues-table ${bookingView === "selection" ? "booking-venues-selection" : ""}`}
+            >
+              <thead>
+                <tr>
+                  {showVenueSwitch && (
+                    <th className="booking-venue-select">Auswahl</th>
+                  )}
+                  {isSelectionView && (
+                    <th className="booking-venue-expand" aria-label="Details" />
+                  )}
+                  <th>Venue / Festival</th>
+                  <th className="booking-venue-geo">Land</th>
+                  <th className="booking-venue-geo">Region</th>
+                  <th className="booking-venue-geo">Stadt</th>
+                  <th>Kontakt</th>
+                  {isSelectionView && <th>Status</th>}
+                  {isSelectionView && (
+                    <th className="booking-venue-note">Feedback</th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {listedVenues.map((v) => {
+                  const venueState = venueStateById.get(v.id);
+                  const status = venueState?.status || "nicht_angeschrieben";
+                  const statusInfo =
+                    VENUE_STATUSES.find((s) => s.key === status) ||
+                    VENUE_STATUSES[0];
+                  // Every Auswahl row has the arrow: the Kommentar lives only
+                  // in the unfolded info box (Feedback stays in its column).
+                  const hasMore = isSelectionView;
+                  const expanded = hasMore && expandedVenues.has(v.id);
+                  return (
+                    <Fragment key={v.id}>
+                      <tr
+                        className={`entry-list-table-row ${isSelectionView && status === "absage" ? "booking-venue-row-declined" : ""}`}
+                      >
+                        {showVenueSwitch && (
+                          <td className="booking-venue-select">
+                            {/* Same thin ✓ / ✗ as Mail · Tel in Venues:
+                            ✓ = in der Auswahl, ✗ = nicht. Click flips. */}
+                            <button
+                              type="button"
+                              role="switch"
+                              className="booking-presence booking-select-toggle"
+                              aria-checked={selectedVenueIds.has(v.id)}
+                              aria-label={`${v.name} in der Auswahl`}
+                              title={
+                                selectedVenueIds.has(v.id)
+                                  ? "Aus der Auswahl nehmen"
+                                  : "Zur Auswahl hinzufügen"
+                              }
+                              onClick={() => handleToggleVenue(v.id)}
+                            >
+                              {selectedVenueIds.has(v.id) ? (
+                                <Check size={15} strokeWidth={1.5} />
+                              ) : (
+                                <X size={15} strokeWidth={1.5} />
+                              )}
+                            </button>
+                          </td>
+                        )}
+                        {isSelectionView && (
+                          <td className="booking-venue-expand">
+                            {hasMore && (
+                              <button
+                                type="button"
+                                className="booking-presence booking-select-toggle"
+                                aria-expanded={expanded}
+                                aria-label={
+                                  expanded
+                                    ? "Infos zuklappen"
+                                    : "Infos anzeigen (Kommentar, Feedback)"
+                                }
+                                onClick={() => toggleExpanded(v.id)}
+                              >
+                                {expanded ? (
+                                  <ChevronDown size={15} strokeWidth={1.5} />
+                                ) : (
+                                  <ChevronRight size={15} strokeWidth={1.5} />
+                                )}
+                              </button>
+                            )}
+                          </td>
+                        )}
+                        <td className="booking-venue-name">{v.name}</td>
+                        <td className="booking-venue-geo">{v.country}</td>
+                        <td className="booking-venue-geo">{v.canton}</td>
+                        <td className="booking-venue-geo">{v.city}</td>
+                        {/* Mail icon (if an address), Tel icon (if a number),
+                        then the contact's name. */}
+                        <td>
+                          <span className="booking-venue-contact">
+                            {v.contact_email && (
+                              <a
+                                className="booking-link"
+                                href={`mailto:${v.contact_email}`}
+                                title={v.contact_email}
+                                aria-label={`E-Mail an ${v.contact_email}`}
+                              >
+                                <Mail size={14} />
+                              </a>
+                            )}
+                            {v.phone && (
+                              <a
+                                className="booking-link"
+                                href={`tel:${v.phone.replace(/\s+/g, "")}`}
+                                title={v.phone}
+                                aria-label={`Anrufen: ${v.phone}`}
+                              >
+                                <Phone size={14} />
+                              </a>
+                            )}
+                            {v.contact_name}
+                          </span>
+                        </td>
+                        {isSelectionView && (
+                          <td
+                            className={`booking-venue-status booking-status-${status}`}
+                          >
+                            {isIntern ? (
+                              <select
+                                className="booking-status-select"
+                                aria-label={`Status ${v.name}`}
+                                value={status}
+                                onChange={(e) =>
+                                  handleStatusChange(v.id, e.target.value)
+                                }
+                              >
+                                {VENUE_STATUSES.map((s) => (
+                                  <option key={s.key} value={s.key}>
+                                    {s.label}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              statusInfo.label
+                            )}
+                            {statusInfo.since && venueState?.contacted_on && (
+                              <span className="booking-status-date">
+                                {statusInfo.since}{" "}
+                                {formatShortDate(venueState.contacted_on)}
+                              </span>
+                            )}
+                          </td>
+                        )}
+                        {isSelectionView && (
+                          <td className="booking-venue-note">
+                            <NoteClip
+                              text={venueState?.feedback}
+                              onOverflowChange={(cut) =>
+                                reportOverflow(v.id, "feedback", cut)
+                              }
+                            >
+                              {isIntern ? (
+                                <EditableField
+                                  multiline
+                                  label="Feedback"
+                                  placeholder="—"
+                                  value={venueState?.feedback}
+                                  onSave={(feedback) =>
+                                    saveVenueState(v.id, { feedback })
+                                  }
+                                />
+                              ) : (
+                                venueState?.feedback || "—"
+                              )}
+                            </NoteClip>
+                          </td>
+                        )}
+                      </tr>
+                      {expanded && (
+                        <tr className="booking-venue-detail-row">
+                          <td colSpan={11}>
+                            {/* Same card as under a row in Venues. */}
+                            <div className="booking-sheet booking-venue-detail">
+                              {[
+                                ["Kommentar", "comment"],
+                                ["Feedback", "feedback"],
+                              ].map(([label, key]) => (
+                                <section key={key}>
+                                  <h3 className="booking-card-title">
+                                    {label}
+                                  </h3>
+                                  <div className="booking-note-detail-text">
+                                    {isIntern ? (
+                                      <EditableField
+                                        multiline
+                                        label={label}
+                                        value={venueState?.[key]}
+                                        onSave={(value) =>
+                                          saveVenueState(v.id, {
+                                            [key]: value,
+                                          })
+                                        }
+                                      />
+                                    ) : (
+                                      venueState?.[key] || "—"
+                                    )}
+                                  </div>
+                                </section>
+                              ))}
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
+
+      {project && tab?.key === "shows" && projectShows.length === 0 && (
+        <div className="entry-list-empty">
+          <p>Dieses Projekt hat noch keine Shows.</p>
+        </div>
+      )}
+
+      {/* Overview of the project's shows: Datum · Venue · Stadt. On a tour a
+          row opens that show in the Tourplan. */}
+      {project && tab?.key === "shows" && projectShows.length > 0 && (
+        <div className="card booking-shows-card">
+          <table className="booking-shows-table">
+            <thead>
+              <tr>
+                <th>Datum</th>
+                <th>Venue</th>
+                <th>Stadt</th>
+              </tr>
+            </thead>
+            <tbody>
+              {projectShows.map((show) => {
+                const venue = venueById.get(show.venue_id);
+                const canOpen = tabs.some((t) => t.key === "tourplan");
+                return (
+                  <tr
+                    key={show.id}
+                    className={canOpen ? "booking-shows-row-link" : undefined}
+                    onClick={
+                      canOpen
+                        ? () => {
+                            setSelectedShowId(show.id);
+                            setActiveTab("tourplan");
+                          }
+                        : undefined
+                    }
+                  >
+                    <td className="booking-shows-date">
+                      {formatDate(show.show_date)}
+                    </td>
+                    <td>{showTitle(show, venue) || "–"}</td>
+                    <td>{venue?.city || "–"}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+
       {loaded && projects.length === 0 && (
         <div className="entry-list-empty">
           <p>
-            {mode === "intern"
-              ? "Noch keine Projekte in diesem Workspace."
-              : "Du wurdest noch keinem Projekt hinzugefügt."}
+            {isPastScope
+              ? "Keine vergangenen Projekte."
+              : mode === "intern"
+                ? "Noch keine aktuellen Projekte in diesem Workspace."
+                : "Du wurdest noch keinem aktuellen Projekt hinzugefügt."}
           </p>
         </div>
       )}
@@ -285,7 +887,7 @@ export default function BookingProjects({ mode = "public" }) {
         />
       )}
 
-      {isIntern && project && (
+      {isIntern && project && !tab && (
         <ProjectPanel key={project.id} project={project} />
       )}
     </div>

@@ -1,22 +1,37 @@
 import { NextResponse } from "next/server";
-import { bookingContext, jsonError } from "@/lib/bookingApi";
+import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 
-// POST /api/booking/projects — { name, kind? } (admins only, via RLS)
+const KINDS = ["tour", "konzertphase", "other"];
+
+// POST /api/booking/projects — { name, kind?, start_date?, end_date? }
+// (admins only, via RLS). kind defaults to "tour". The timeline creates
+// Tour/Konzertphase projects here, with their period.
 export async function POST(request) {
   try {
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
     const body = await request.json();
     const name = typeof body.name === "string" ? body.name.trim() : "";
-    const kind = body.kind === "other" ? "other" : "tour";
+    const kind = KINDS.includes(body.kind) ? body.kind : "tour";
+    const start_date = body.start_date ?? null;
+    const end_date = body.end_date ?? null;
 
     if (!name) {
       return jsonError(400, "VALIDATION_ERROR", "Name fehlt");
     }
+    if (
+      (start_date !== null && !isIsoDate(start_date)) ||
+      (end_date !== null && !isIsoDate(end_date)) ||
+      (start_date && end_date && end_date < start_date)
+    ) {
+      return jsonError(400, "VALIDATION_ERROR", "Ungültiger Zeitraum");
+    }
 
     const { data, error } = await ctx.db
       .from("booking_projects")
-      .insert([{ workspace_id: ctx.workspaceId, name, kind }])
+      .insert([
+        { workspace_id: ctx.workspaceId, name, kind, start_date, end_date },
+      ])
       .select("*")
       .single();
 

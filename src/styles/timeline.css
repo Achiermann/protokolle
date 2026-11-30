@@ -395,3 +395,9 @@
   font-weight: 600;
   color: var(--color-muted);
 }
+
+/* Project popover: "Tour · auch in Booking" above the fields. */
+.timeline-project-kind {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}

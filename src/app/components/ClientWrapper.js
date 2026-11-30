@@ -61,10 +61,10 @@ const BookingVenues = dynamic(() => import("./booking/BookingVenues"), {
   loading: viewLoading,
 });
 
-const DEFAULT_VIEW = { p: "list", f: "forderbereiche", b: "projekte-public" };
+const DEFAULT_VIEW = { p: "list", f: "forderbereiche", b: "projekte" };
 
-// Non-admins only ever see Booking › Projekte (public) and their settings.
-const MEMBER_VIEWS = ["projekte-public", "members"];
+// Non-admins only ever see Booking › Projekte and their settings.
+const MEMBER_VIEWS = ["projekte", "vergangen", "members"];
 
 // The URL reflects the app: `/` = Protokolle, `/?app=f` = Finanzen,
 // `/booking` = Booking (also the start page of the Booking PWA).
@@ -139,9 +139,7 @@ export default function ClientWrapper({
 
   const app = isAdmin ? activeApp : "b";
   const view =
-    isAdmin || MEMBER_VIEWS.includes(activeView)
-      ? activeView
-      : "projekte-public";
+    isAdmin || MEMBER_VIEWS.includes(activeView) ? activeView : "projekte";
 
   return (
     <div className="layout-container">
@@ -201,11 +199,17 @@ export default function ClientWrapper({
         {app === "f" && view === "forderbereiche" && <Forderbereiche />}
         {app === "f" && view === "eingabefristen" && <Eingabefristen />}
 
-        {/* One element for both modes, so switching Intern ↔ Public keeps
-            the selected project and show. */}
-        {app === "b" && view.startsWith("projekte-") && (
+        {/* Same layout for everyone; admins can click any value to edit it
+            and also see the admin-only fields (pickers, checklists, …). */}
+        {app === "b" && view === "projekte" && (
+          <BookingProjects key="current" mode={isAdmin ? "intern" : "public"} />
+        )}
+        {/* Projects whose Zeitraum has ended (Sidebar › Projekte › Vergangen). */}
+        {app === "b" && view === "vergangen" && (
           <BookingProjects
-            mode={view === "projekte-intern" ? "intern" : "public"}
+            key="past"
+            scope="past"
+            mode={isAdmin ? "intern" : "public"}
           />
         )}
         {app === "b" && view === "venues" && <BookingVenues />}

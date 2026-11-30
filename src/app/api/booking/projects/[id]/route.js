@@ -1,22 +1,68 @@
 import { NextResponse } from "next/server";
-import { bookingContext, jsonError } from "@/lib/bookingApi";
+import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 
-// PATCH /api/booking/projects/:id — { name } (admins only, via RLS)
+const COUNTRY_CODE = /^[A-Z]{2}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// PATCH /api/booking/projects/:id — { name?, territories?, selected_venues?,
+// start_date?, end_date? }
+// (admins only, via RLS). territories: country codes (CH, DE, …), stored
+// sorted and unique. selected_venues: venue ids for Booking › Auswahl.
 export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
     const body = await request.json();
-    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const updates = {};
 
-    if (!name) {
-      return jsonError(400, "VALIDATION_ERROR", "Name darf nicht leer sein");
+    if ("name" in body) {
+      const name = typeof body.name === "string" ? body.name.trim() : "";
+      if (!name) {
+        return jsonError(400, "VALIDATION_ERROR", "Name darf nicht leer sein");
+      }
+      updates.name = name;
+    }
+
+    if ("territories" in body) {
+      const list = body.territories;
+      if (
+        !Array.isArray(list) ||
+        !list.every((c) => typeof c === "string" && COUNTRY_CODE.test(c))
+      ) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültiges Territorium");
+      }
+      updates.territories = [...new Set(list)].sort();
+    }
+
+    if ("selected_venues" in body) {
+      const list = body.selected_venues;
+      if (
+        !Array.isArray(list) ||
+        !list.every((id) => typeof id === "string" && UUID.test(id))
+      ) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültige Auswahl");
+      }
+      updates.selected_venues = [...new Set(list)];
+    }
+
+    // Zeitraum: either date may be cleared (null); the DB keeps end >= start.
+    for (const key of ["start_date", "end_date"]) {
+      if (!(key in body)) continue;
+      const value = body[key];
+      if (value !== null && !isIsoDate(value)) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültiges Datum");
+      }
+      updates[key] = value;
+    }
+
+    if (Object.keys(updates).length === 0) {
+      return jsonError(400, "VALIDATION_ERROR", "Nichts zu speichern");
     }
 
     const { data, error } = await ctx.db
       .from("booking_projects")
-      .update({ name })
+      .update(updates)
       .eq("id", id)
       .eq("workspace_id", ctx.workspaceId)
       .select("*")

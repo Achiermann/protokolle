@@ -10,6 +10,9 @@ export const useBookingStore = create((set, get) => ({
   shows: [],
   // { project_id, user_id } — non-admins who may see a project.
   projectMembers: [],
+  // { project_id, venue_id, status, contacted_on, feedback, comment } —
+  // Booking › Auswahl state; a missing row = "nicht angeschrieben", empty.
+  projectVenues: [],
   loaded: false,
   loadedAt: 0, // when the data last arrived (fetch or seed)
   loading: false,
@@ -29,6 +32,7 @@ export const useBookingStore = create((set, get) => ({
         projects: data.projects || [],
         shows: data.shows || [],
         projectMembers: data.projectMembers || [],
+        projectVenues: data.projectVenues || [],
         loaded: true,
         loadedAt: Date.now(),
         loading: false,
@@ -55,6 +59,7 @@ export const useBookingStore = create((set, get) => ({
       projects: data.projects || [],
       shows: data.shows || [],
       projectMembers: data.projectMembers || [],
+      projectVenues: data.projectVenues || [],
       loaded: true,
       loadedAt: Date.now(),
       loading: false,
@@ -66,6 +71,7 @@ export const useBookingStore = create((set, get) => ({
       projects: [],
       shows: [],
       projectMembers: [],
+      projectVenues: [],
       loaded: false,
       loadedAt: 0,
       loading: false,
@@ -79,8 +85,13 @@ export const useBookingStore = create((set, get) => ({
   updateVenue: (id, updates) =>
     patchRow(set, get, "venues", "venues", id, updates),
 
-  createProject: async (name) => {
-    const data = await request("/api/booking/projects", "POST", { name });
+  // extra: { kind, start_date, end_date } — the timeline creates Tour /
+  // Konzertphase projects with their period.
+  createProject: async (name, extra = {}) => {
+    const data = await request("/api/booking/projects", "POST", {
+      name,
+      ...extra,
+    });
     set((state) => ({ projects: [...state.projects, data.item] }));
     return data.item;
   },
@@ -88,15 +99,63 @@ export const useBookingStore = create((set, get) => ({
   renameProject: (id, name) =>
     patchRow(set, get, "projects", "projects", id, { name }),
 
-  // A new gig arrives together with its own (empty) venue.
-  createShow: async (projectId, showDate) => {
+  // Any project fields at once (name, start_date, end_date) — the timeline's
+  // project popover and the Zeitraum in the project overview.
+  updateProject: (id, updates) =>
+    patchRow(set, get, "projects", "projects", id, updates),
+
+  setProjectTerritories: (id, territories) =>
+    patchRow(set, get, "projects", "projects", id, { territories }),
+
+  // Booking › Auswahl: the venues switched on in Alle Clubs.
+  setProjectSelectedVenues: (id, selected_venues) =>
+    patchRow(set, get, "projects", "projects", id, { selected_venues }),
+
+  // Booking › Auswahl: Status / Feedback / Kommentar of one venue in one
+  // project. Applied locally at once, replaced by the server's row on
+  // success, rolled back on failure.
+  updateProjectVenue: async (projectId, venueId, updates) => {
+    const previous = get().projectVenues;
+    const match = (row) =>
+      row.project_id === projectId && row.venue_id === venueId;
+    const current = previous.find(match) || {
+      project_id: projectId,
+      venue_id: venueId,
+      status: "nicht_angeschrieben",
+      contacted_on: null,
+      feedback: null,
+      comment: null,
+    };
+    const put = (row) =>
+      set((state) => ({
+        projectVenues: [...state.projectVenues.filter((r) => !match(r)), row],
+      }));
+    put({ ...current, ...updates });
+    try {
+      const data = await request(
+        `/api/booking/projects/${projectId}/venues/${venueId}`,
+        "PUT",
+        updates,
+      );
+      put(data.item);
+      return data.item;
+    } catch (error) {
+      set({ projectVenues: previous });
+      throw error;
+    }
+  },
+
+  // A new gig arrives together with its own (empty) venue — or, with
+  // venueId (Booking › Auswahl "Zusage"), plays that existing venue.
+  createShow: async (projectId, showDate, venueId) => {
     const data = await request("/api/booking/shows", "POST", {
       project_id: projectId,
       show_date: showDate,
+      ...(venueId ? { venue_id: venueId } : {}),
     });
     set((state) => ({
       shows: [...state.shows, data.item],
-      venues: [...state.venues, data.venue],
+      venues: data.venue ? [...state.venues, data.venue] : state.venues,
     }));
     return data.item;
   },

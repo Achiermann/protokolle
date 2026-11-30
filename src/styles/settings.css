@@ -62,3 +62,47 @@
   gap: var(--space-2);
   margin-top: var(--space-4);
 }
+
+/* Kalender-Abo */
+.settings-hint {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+  margin-bottom: var(--space-3);
+}
+
+.settings-calendar-url {
+  width: 100%;
+  max-width: 40rem;
+  font-size: 0.8125rem;
+  color: var(--color-muted);
+}
+
+.settings-calendar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.settings-calendar-actions button,
+.settings-calendar-subscribe {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* Link styled as the primary button. */
+.settings-calendar-subscribe {
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-btn);
+  background-color: var(--btn-bg);
+  color: var(--color-text);
+  font-weight: 500;
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.settings-calendar-subscribe:hover {
+  text-decoration: none;
+  filter: brightness(0.95);
+}

@@ -50,7 +50,8 @@
 
   /* Radii — pill-shaped controls */
   --radius-sm: 0.25rem;
-  --radius-btn: 0.375rem;
+  /* Every button uses this — taken from the Booking project pills. */
+  --radius-btn: var(--radius-sm);
   --radius: 15px;
   --radius-lg: 1rem;
 
@@ -123,6 +124,27 @@ html {
   line-height: 1.55;
 }
 
+/* Whole-app scale (like browser zoom at 85%) on desktop. Mobile stays at
+   100% so text remains readable and iOS doesn't auto-zoom inputs < 16px.
+   Engines disagree under zoom: Chrome scales vh/vw by it, WebKit doesn't —
+   so avoid 100vh/100vw on desktop; fill the viewport with
+   `position: fixed; inset: 0` or a % chain instead (same result in both).
+   JS that turns viewport coordinates into fixed positions goes through
+   lib/appZoom.js. */
+:root {
+  --app-zoom: 1;
+}
+
+@media (min-width: 769px) {
+  :root {
+    --app-zoom: 0.85;
+  }
+}
+
+html {
+  zoom: var(--app-zoom);
+}
+
 body {
   font-family:
     "Inter",
@@ -157,9 +179,9 @@ h6 {
    heading. Scoped under .main-content so it outranks the global
    `.main-content *` font rule. */
 .main-content .section-title {
-  font-family: Menlo, Monaco, "Courier New", monospace;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
   font-size: 1rem;
-  font-weight: 600;
+  font-weight: 400;
   color: var(--color-text);
 }
 
@@ -168,9 +190,9 @@ h6 {
    borders) stay on each table's own th selector. !important keeps the
    face from being taken over by the global `.main-content *` rule. */
 .table-header-cell {
-  font-family: Menlo, Monaco, "Courier New", monospace !important;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif !important;
   font-size: 0.875rem;
-  font-weight: 500;
+  font-weight: 400;
   color: var(--color-text);
   text-align: left;
   text-transform: none;
@@ -255,7 +277,7 @@ button.secondary {
   background-color: var(--color-bg);
   color: var(--color-text);
   border: 1.9px solid var(--btn-bg);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
 }
 
 button.secondary:hover {
@@ -367,7 +389,7 @@ button.member-toggle {
   background-color: var(--color-bg);
   color: var(--color-text);
   border: 1.9px solid var(--btn-bg);
-  border-radius: 999px;
+  border-radius: var(--radius-btn);
 }
 
 button.member-toggle:hover {

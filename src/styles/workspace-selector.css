@@ -2,7 +2,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 100vh;
+  /* fixed + inset (not min-height: 100vh): fills the viewport under the
+     root zoom in both Chrome and WebKit, see main.css */
+  position: fixed;
+  inset: 0;
+  overflow-y: auto;
   padding: var(--space-5);
   background-color: var(--color-app-bg);
 }

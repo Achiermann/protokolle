@@ -10,6 +10,7 @@ import { getStoredTheme, setStoredTheme } from "@/lib/theme";
 import { workspaceUrl } from "@/lib/returnTo";
 import MembersList from "./MembersList";
 import TopicsList from "./TopicsList";
+import CalendarFeed from "./CalendarFeed";
 import "../../styles/settings.css";
 
 const THEMES = [
@@ -184,6 +185,8 @@ export default function Settings() {
           </button>
         </section>
       )}
+
+      {workspace && <CalendarFeed key={workspace.id} />}
 
       {isAdminRole(role) && <MembersList />}
 

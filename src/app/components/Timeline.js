@@ -17,6 +17,8 @@ import { useTodosStore } from "../stores/useTodosStore";
 import { useEventsStore } from "../stores/useEventsStore";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useProjectsStore } from "../stores/useProjectsStore";
+import { useBookingStore } from "../stores/useBookingStore";
+import { getRectScale, getViewportCssWidth } from "../../lib/appZoom";
 import "../../styles/timeline.css";
 // Member/topic colour chips and the shared popup styling.
 import "../../styles/entry-list.css";
@@ -59,6 +61,17 @@ const POPOVER_WIDTH = 280;
 
 // The kinds of item on the timeline, in filter-bar order. ToDos are numerous
 // and fine-grained, so they're opt-in: off until toggled on.
+// Art of a project made from the timeline. Tour / Konzertphase are booking
+// projects (they also appear in the Booking app); Sonstige stays a plain
+// timeline project.
+const PROJECT_KINDS = [
+  { value: "sonstige", label: "Sonstige" },
+  { value: "tour", label: "Tour" },
+  { value: "konzertphase", label: "Konzertphase" },
+];
+const projectKindLabel = (kind) =>
+  PROJECT_KINDS.find((k) => k.value === kind)?.label || "Sonstige";
+
 const TYPES = ["entry", "todo", "ziel", "project"];
 const DEFAULT_TYPES = ["entry", "ziel", "project"];
 const TYPE_LABELS = {
@@ -191,6 +204,11 @@ export default function Timeline({ onOpenEntry }) {
   const addProject = useProjectsStore((state) => state.addProject);
   const updateProject = useProjectsStore((state) => state.updateProject);
   const deleteProject = useProjectsStore((state) => state.deleteProject);
+  // Booking projects with a Zeitraum are drawn as project bars too.
+  const bookingProjects = useBookingStore((state) => state.projects);
+  const ensureBooking = useBookingStore((state) => state.ensureBooking);
+  const createBookingProject = useBookingStore((state) => state.createProject);
+  const updateBookingProject = useBookingStore((state) => state.updateProject);
 
   const [scopeMonths, setScopeMonths] = useState(DEFAULT_SCOPE);
   // Which item types are shown, on the strip and in the overview alike.
@@ -210,6 +228,7 @@ export default function Timeline({ onOpenEntry }) {
   const [projectName, setProjectName] = useState("");
   const [projectStart, setProjectStart] = useState("");
   const [projectEnd, setProjectEnd] = useState("");
+  const [projectKind, setProjectKind] = useState("sonstige");
   // Edit popover for a project bar, same shape as editingZiel.
   const [editingProject, setEditingProject] = useState(null);
   const stripRef = useRef(null);
@@ -228,6 +247,7 @@ export default function Timeline({ onOpenEntry }) {
     ensureEvents();
     ensureEntries();
     ensureProjects();
+    ensureBooking();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -279,6 +299,23 @@ export default function Timeline({ onOpenEntry }) {
     return out;
   }, [range]);
 
+  // Timeline projects (Sonstige) plus booking projects that have a Zeitraum.
+  // `key` is unique across both tables; `source` says where edits go.
+  const allProjects = useMemo(
+    () => [
+      ...projects.map((p) => ({
+        ...p,
+        key: `t-${p.id}`,
+        source: "timeline",
+        kind: "sonstige",
+      })),
+      ...bookingProjects
+        .filter((p) => p.start_date && p.end_date)
+        .map((p) => ({ ...p, key: `b-${p.id}`, source: "booking" })),
+    ],
+    [projects, bookingProjects],
+  );
+
   // Projects overlapping the visible range, clipped to it, packed into rows so
   // that bars running at the same time never overlap.
   const { projectBars, projectRowCount } = useMemo(() => {
@@ -286,7 +323,7 @@ export default function Timeline({ onOpenEntry }) {
       return { projectBars: [], projectRowCount: 0 };
     }
     const lastIndex = range.totalDays - 1;
-    const visible = projects
+    const visible = allProjects
       .map((project) => ({
         project,
         startIndex: dayDiff(range.start, parseIsoDate(project.start_date)),
@@ -319,7 +356,7 @@ export default function Timeline({ onOpenEntry }) {
       };
     });
     return { projectBars: bars, projectRowCount: rowEnds.length };
-  }, [projects, activeTypes, range, pxPerDay]);
+  }, [allProjects, activeTypes, range, pxPerDay]);
 
   const projectBandHeight =
     projectRowCount > 0
@@ -480,19 +517,19 @@ export default function Timeline({ onOpenEntry }) {
     setEditingProject(null);
     const el = stripRef.current;
     const rect = el?.getBoundingClientRect();
-    const anchorX = rect ? rect.left + item.x : 0;
+    // Rect space -> zoomed CSS px (engines differ, see lib/appZoom.js).
+    const s = getRectScale(el);
+    const viewportW = getViewportCssWidth();
+    const anchorX = rect ? rect.left / s + item.x : 0;
     setEditingZiel({
       id: item.event.id,
       title: item.event.title,
       scheduled: item.event.scheduled,
       left: Math.max(
         8,
-        Math.min(
-          anchorX - POPOVER_WIDTH / 2,
-          window.innerWidth - POPOVER_WIDTH - 8,
-        ),
+        Math.min(anchorX - POPOVER_WIDTH / 2, viewportW - POPOVER_WIDTH - 8),
       ),
-      top: rect ? rect.top + headerHeight + 8 : 80,
+      top: rect ? rect.top / s + headerHeight + 8 : 80,
     });
   };
 
@@ -542,11 +579,20 @@ export default function Timeline({ onOpenEntry }) {
       return;
     }
     try {
-      await addProject({
-        name: projectName.trim(),
-        start_date: projectStart,
-        end_date: projectEnd,
-      });
+      if (projectKind === "sonstige") {
+        await addProject({
+          name: projectName.trim(),
+          start_date: projectStart,
+          end_date: projectEnd,
+        });
+      } else {
+        // Tour / Konzertphase: a booking project, shown in the Booking app.
+        await createBookingProject(projectName.trim(), {
+          kind: projectKind,
+          start_date: projectStart,
+          end_date: projectEnd,
+        });
+      }
       toast.success("Projekt erstellt");
       setShowProjectForm(false);
     } catch (error) {
@@ -561,35 +607,42 @@ export default function Timeline({ onOpenEntry }) {
     const rect = e.currentTarget.getBoundingClientRect();
     // At the click for a mouse; keyboard events carry no pointer position, so
     // the bar's centre (within the viewport) stands in.
+    // Rect/clientX space -> zoomed CSS px (engines differ, see lib/appZoom.js).
+    const s = getRectScale(e.currentTarget);
+    const viewportW = getViewportCssWidth();
     const anchorX =
-      e.clientX ??
-      (Math.max(rect.left, 0) + Math.min(rect.right, window.innerWidth)) / 2;
+      e.clientX != null
+        ? e.clientX / s
+        : (Math.max(rect.left / s, 0) + Math.min(rect.right / s, viewportW)) /
+          2;
     setEditingProject({
       id: bar.project.id,
+      key: bar.project.key,
+      source: bar.project.source,
+      kind: bar.project.kind,
       name: bar.project.name,
       start_date: bar.project.start_date,
       end_date: bar.project.end_date,
       left: Math.max(
         8,
-        Math.min(
-          anchorX - POPOVER_WIDTH / 2,
-          window.innerWidth - POPOVER_WIDTH - 8,
-        ),
+        Math.min(anchorX - POPOVER_WIDTH / 2, viewportW - POPOVER_WIDTH - 8),
       ),
-      top: rect.bottom + 8,
+      top: rect.bottom / s + 8,
     });
   };
 
   const handleProjectSave = async (e) => {
     e.preventDefault();
-    const { id, name, start_date, end_date } = editingProject;
+    const { id, source, name, start_date, end_date } = editingProject;
     if (!name.trim() || !start_date || !end_date) return;
     if (end_date < start_date) {
       toast.error("Ende liegt vor dem Start");
       return;
     }
+    const updates = { name: name.trim(), start_date, end_date };
     try {
-      await updateProject(id, { name: name.trim(), start_date, end_date });
+      if (source === "booking") await updateBookingProject(id, updates);
+      else await updateProject(id, updates);
       setEditingProject(null);
       toast.success("Projekt aktualisiert");
     } catch (error) {
@@ -773,6 +826,7 @@ export default function Timeline({ onOpenEntry }) {
               setProjectName("");
               setProjectStart("");
               setProjectEnd("");
+              setProjectKind("sonstige");
               setShowZielForm(false);
               setShowProjectForm((v) => !v);
             }}
@@ -870,6 +924,18 @@ export default function Timeline({ onOpenEntry }) {
               onChange={(e) => setProjectName(e.target.value)}
               autoFocus
             />
+            <select
+              aria-label="Art"
+              title="Art"
+              value={projectKind}
+              onChange={(e) => setProjectKind(e.target.value)}
+            >
+              {PROJECT_KINDS.map((k) => (
+                <option key={k.value} value={k.value}>
+                  {k.label}
+                </option>
+              ))}
+            </select>
             <input
               type="date"
               aria-label="Start"
@@ -960,10 +1026,10 @@ export default function Timeline({ onOpenEntry }) {
           {projectBars.map((bar) => (
             // Not a <button> for the same reason as the item labels below.
             <div
-              key={bar.project.id}
+              key={bar.project.key}
               role="button"
               tabIndex={0}
-              className={`timeline-project timeline-project-color${bar.clippedStart ? " timeline-project-clipped-start" : ""}${bar.clippedEnd ? " timeline-project-clipped-end" : ""}${editingProject?.id === bar.project.id ? " timeline-project-hot" : ""}`}
+              className={`timeline-project timeline-project-color${bar.clippedStart ? " timeline-project-clipped-start" : ""}${bar.clippedEnd ? " timeline-project-clipped-end" : ""}${editingProject?.key === bar.project.key ? " timeline-project-hot" : ""}`}
               style={{
                 left: bar.left,
                 width: bar.width,
@@ -973,7 +1039,7 @@ export default function Timeline({ onOpenEntry }) {
                   bar.row * (PROJECT_BAR_H + PROJECT_ROW_GAP),
                 height: PROJECT_BAR_H,
               }}
-              title={`${bar.project.name} · ${formatDate(bar.project.start_date)} – ${formatDate(bar.project.end_date)}`}
+              title={`${bar.project.name} · ${projectKindLabel(bar.project.kind)} · ${formatDate(bar.project.start_date)} – ${formatDate(bar.project.end_date)}`}
               onClick={(e) => handleProjectClick(bar, e)}
               onKeyDown={(e) => {
                 if (e.key === "Enter" || e.key === " ") {
@@ -1118,6 +1184,11 @@ export default function Timeline({ onOpenEntry }) {
           style={{ left: editingProject.left, top: editingProject.top }}
           onSubmit={handleProjectSave}
         >
+          {editingProject.source === "booking" && (
+            <span className="timeline-project-kind">
+              {projectKindLabel(editingProject.kind)} · auch in Booking
+            </span>
+          )}
           <input
             type="text"
             value={editingProject.name}
@@ -1176,14 +1247,17 @@ export default function Timeline({ onOpenEntry }) {
             >
               Abbrechen
             </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={handleProjectDelete}
-              title="Projekt löschen"
-            >
-              <Trash size={14} />
-            </button>
+            {/* Booking projects (with their shows) are not deleted from here. */}
+            {editingProject.source === "timeline" && (
+              <button
+                type="button"
+                className="secondary"
+                onClick={handleProjectDelete}
+                title="Projekt löschen"
+              >
+                <Trash size={14} />
+              </button>
+            )}
           </div>
         </form>
       )}

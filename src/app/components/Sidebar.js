@@ -90,6 +90,10 @@ export default function Sidebar({
     onOpenChange?.(false);
   };
 
+  // Booking: while Projekte (or Vergangen) is open, "Vergangen" — projects
+  // whose Zeitraum has ended — shows right underneath.
+  const pastVisible = activeView === "projekte" || activeView === "vergangen";
+
   return (
     <>
       <aside
@@ -179,29 +183,19 @@ export default function Sidebar({
         {activeApp === "b" && (
           <nav className="sidebar-nav">
             <button
-              className={`sidebar-button ${activeView.startsWith("projekte-") ? "active" : ""}`}
-              onClick={() => handleViewChange("projekte-public")}
+              className={`sidebar-button ${activeView === "projekte" ? "active" : ""}`}
+              onClick={() => handleViewChange("projekte")}
             >
               <FolderKanban size={20} />
               Projekte
             </button>
-
-            {/* Admins: the shared (public) and the editable (intern) sheet. */}
-            {isAdmin && activeView.startsWith("projekte-") && (
-              <div className="sidebar-subnav">
-                <button
-                  className={`sidebar-button sidebar-subbutton ${activeView === "projekte-public" ? "active" : ""}`}
-                  onClick={() => handleViewChange("projekte-public")}
-                >
-                  Public
-                </button>
-                <button
-                  className={`sidebar-button sidebar-subbutton ${activeView === "projekte-intern" ? "active" : ""}`}
-                  onClick={() => handleViewChange("projekte-intern")}
-                >
-                  Intern
-                </button>
-              </div>
+            {pastVisible && (
+              <button
+                className={`sidebar-button sidebar-subbutton ${activeView === "vergangen" ? "active" : ""}`}
+                onClick={() => handleViewChange("vergangen")}
+              >
+                Vergangen
+              </button>
             )}
 
             {isAdmin && (
@@ -210,7 +204,7 @@ export default function Sidebar({
                 onClick={() => handleViewChange("venues")}
               >
                 <MapPin size={20} />
-                Venues
+                Venues / Festivals
               </button>
             )}
           </nav>

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { bookingContext, jsonError, pickTextFields } from "@/lib/bookingApi";
-import { VENUE_TEXT_FIELDS } from "@/lib/bookingFields";
+import {
+  VENUE_KINDS,
+  VENUE_REGIONS,
+  VENUE_TEXT_FIELDS,
+} from "@/lib/bookingFields";
 
 // PATCH /api/booking/venues/:id — edit a venue (admins only, via RLS). A venue
 // is shared by every show played there, so edits apply to all of them.
@@ -15,6 +19,32 @@ export async function PATCH(request, { params }) {
     if (error) return jsonError(400, "VALIDATION_ERROR", error);
     if ("name" in updates && !updates.name) {
       return jsonError(400, "VALIDATION_ERROR", "Name darf nicht leer sein");
+    }
+    // relevant: true (Ja) / false (Nein) — the one non-text field.
+    if ("relevant" in body) {
+      if (typeof body.relevant !== "boolean") {
+        return jsonError(400, "VALIDATION_ERROR", "relevant must be boolean");
+      }
+      updates.relevant = body.relevant;
+    }
+    if ("country" in updates) {
+      updates.country = updates.country?.toUpperCase() || null;
+      if (!/^[A-Z]{2}$/.test(updates.country || "")) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültiges Land");
+      }
+    }
+    if ("kind" in updates && !VENUE_KINDS.some((k) => k.key === updates.kind)) {
+      return jsonError(400, "VALIDATION_ERROR", "Ungültige Art");
+    }
+    // Region (Kanton, Bundesland, …): one of the known values — of the new
+    // country when it changes in the same request, else of any country.
+    if ("canton" in updates && updates.canton !== null) {
+      const allowed = updates.country
+        ? VENUE_REGIONS[updates.country]?.values || []
+        : Object.values(VENUE_REGIONS).flatMap((r) => r.values);
+      if (!allowed.includes(updates.canton)) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültige Region");
+      }
     }
     if (Object.keys(updates).length === 0) {
       return jsonError(400, "VALIDATION_ERROR", "Nichts zu speichern");

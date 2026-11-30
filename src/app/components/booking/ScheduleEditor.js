@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   DndContext,
   closestCenter,
@@ -136,6 +136,82 @@ function SortableRow({ row, onChange, onLeave, onDelete }) {
         <X size={16} />
       </button>
     </li>
+  );
+}
+
+// Click-to-edit wrapper: shows the schedule as the plain Public table and
+// only swaps in the editor (handles, hh:mm inputs, ×) after a click. Clicking
+// or tabbing anywhere outside, or Escape, goes back to the table. It closes on
+// `click`/`focusin`, not pointerdown, so the rows' blur-save runs first.
+export function ScheduleField({ items, onSave }) {
+  // *** VARIABLES ***
+  const [editing, setEditing] = useState(false);
+  const boxRef = useRef(null);
+  const list = (items || []).filter((row) => row.time || row.text);
+
+  // *** FUNCTIONS/HANDLERS ***
+  useEffect(() => {
+    if (!editing) return undefined;
+    const box = boxRef.current;
+    // Focus the new-entry row so typing can start right away.
+    box?.querySelector(".schedule-edit-draft input")?.focus();
+    const outside = (e) => {
+      if (box && !box.contains(e.target)) setEditing(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        document.activeElement?.blur?.();
+        setEditing(false);
+      }
+    };
+    document.addEventListener("click", outside, true);
+    document.addEventListener("focusin", outside, true);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("click", outside, true);
+      document.removeEventListener("focusin", outside, true);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [editing]);
+
+  if (editing) {
+    return (
+      <div ref={boxRef}>
+        <ScheduleEditor items={items} onSave={onSave} />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      className={`booking-editable ${list.length ? "" : "booking-editable-empty"}`}
+      title="Klicken zum Bearbeiten"
+      aria-label="Schedule bearbeiten"
+      onClick={() => setEditing(true)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          setEditing(true);
+        }
+      }}
+    >
+      {list.length ? (
+        <table className="booking-schedule">
+          <tbody>
+            {list.map((item, i) => (
+              <tr key={item.id || i}>
+                <td className="booking-schedule-time">{item.time}</td>
+                <td>{item.text}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : (
+        "—"
+      )}
+    </div>
   );
 }
 

@@ -793,7 +793,7 @@ export default function EntryList({
                     className="entry-list-table-row"
                     onClick={() => handleRowClick(entry)}
                   >
-                    <td>
+                    <td className="entry-list-topic-cell">
                       <div
                         className={
                           "entry-list-item-topic " +

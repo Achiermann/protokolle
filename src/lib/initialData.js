@@ -64,7 +64,7 @@ export async function loadBooking(supabase, workspaceId) {
   const db = supabase.schema("protokoll_app");
   // RLS scopes every query: admins get the whole workspace, members only
   // the projects they were added to (and those projects' venues).
-  const [venues, projects, shows, members] = await Promise.all([
+  const [venues, projects, shows, members, projectVenues] = await Promise.all([
     db
       .from("booking_venues")
       .select("*")
@@ -84,9 +84,19 @@ export async function loadBooking(supabase, workspaceId) {
       .from("booking_project_members")
       .select("project_id, user_id")
       .eq("workspace_id", workspaceId),
+    // Booking › Auswahl: Status / Feedback / Kommentar per project × venue.
+    db
+      .from("booking_project_venues")
+      .select("*")
+      .eq("workspace_id", workspaceId),
   ]);
 
-  const error = venues.error || projects.error || shows.error || members.error;
+  const error =
+    venues.error ||
+    projects.error ||
+    shows.error ||
+    members.error ||
+    projectVenues.error;
   if (error) {
     throw error;
   }
@@ -96,5 +106,6 @@ export async function loadBooking(supabase, workspaceId) {
     projects: projects.data || [],
     shows: shows.data || [],
     projectMembers: members.data || [],
+    projectVenues: projectVenues.data || [],
   };
 }

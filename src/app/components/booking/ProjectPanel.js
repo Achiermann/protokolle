@@ -5,7 +5,9 @@ import toast from "react-hot-toast";
 import { useBookingStore } from "../../stores/useBookingStore";
 import { useWorkspacesStore } from "../../stores/useWorkspacesStore";
 import { isAdminRole } from "../../stores/useAuthStore";
+import { countryName, venueCountryCodes } from "@/lib/bookingFields";
 import EditableField from "./EditableField";
+import { formatDate } from "./bookingFormat";
 
 // Intern only: project-level settings below the gig — its name and which
 // non-admin members may open it.
@@ -66,6 +68,51 @@ function ProjectAccess({ projectId }) {
 
 export default function ProjectPanel({ project }) {
   const renameProject = useBookingStore((state) => state.renameProject);
+  const updateProject = useBookingStore((state) => state.updateProject);
+  const setProjectTerritories = useBookingStore(
+    (state) => state.setProjectTerritories,
+  );
+  const venues = useBookingStore((state) => state.venues);
+  const territories = project.territories ?? [];
+
+  // Territorium: which countries' venues appear under Booking › Alle Clubs.
+  const handleToggleCountry = async (code) => {
+    const next = territories.includes(code)
+      ? territories.filter((c) => c !== code)
+      : [...territories, code];
+    try {
+      await setProjectTerritories(project.id, next);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  // Zeitraum: with both dates set the project shows up as a bar on the
+  // Protokolle timeline. A start after the end moves the end along.
+  const handlePeriod = async (key, value) => {
+    const updates = { [key]: value };
+    if (
+      key === "start_date" &&
+      value &&
+      project.end_date &&
+      project.end_date < value
+    )
+      updates.end_date = value;
+    if (
+      key === "end_date" &&
+      value &&
+      project.start_date &&
+      value < project.start_date
+    ) {
+      toast.error("Ende liegt vor dem Start");
+      return;
+    }
+    try {
+      await updateProject(project.id, updates);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
 
   const handleRename = async (name) => {
     if (!name) {
@@ -81,7 +128,6 @@ export default function ProjectPanel({ project }) {
 
   return (
     <section className="booking-sheet booking-project-panel">
-      <hr className="booking-sheet-rule" />
       <h3 className="booking-card-title">Projekt</h3>
       <dl className="booking-facts">
         <div className="booking-fact">
@@ -92,6 +138,49 @@ export default function ProjectPanel({ project }) {
               label="Projektname"
               onSave={handleRename}
             />
+          </dd>
+        </div>
+        <div className="booking-fact">
+          <dt>Zeitraum</dt>
+          <dd className="booking-project-period">
+            <EditableField
+              value={project.start_date}
+              type="date"
+              label="Start"
+              placeholder="Start"
+              onSave={(value) => handlePeriod("start_date", value)}
+            >
+              {project.start_date ? formatDate(project.start_date) : null}
+            </EditableField>
+            <span aria-hidden="true">–</span>
+            <EditableField
+              value={project.end_date}
+              type="date"
+              label="Ende"
+              placeholder="Ende"
+              onSave={(value) => handlePeriod("end_date", value)}
+            >
+              {project.end_date ? formatDate(project.end_date) : null}
+            </EditableField>
+          </dd>
+        </div>
+        <div className="booking-fact">
+          <dt>Territorium</dt>
+          <dd>
+            <div className="member-toggle-group">
+              {venueCountryCodes(venues).map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  title={countryName(code)}
+                  aria-pressed={territories.includes(code)}
+                  className={`member-toggle ${territories.includes(code) ? "member-toggle-selected" : ""}`}
+                  onClick={() => handleToggleCountry(code)}
+                >
+                  {code}
+                </button>
+              ))}
+            </div>
           </dd>
         </div>
       </dl>

@@ -35,7 +35,23 @@ export default function RootLayout({ children }) {
 
   // Register the PWA service worker (prod only, so dev HMR isn't intercepted).
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator)) return;
+    if (!('serviceWorker' in navigator)) return;
+    if (process.env.NODE_ENV !== 'production') {
+      // A worker left over from a local prod run would serve dev CSS/JS
+      // cache-first — dev chunk names carry no content hash, so edits never
+      // show up. Remove it and its caches in dev.
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((regs) => regs.forEach((r) => r.unregister()))
+        .catch(() => {});
+      if ('caches' in window) {
+        caches
+          .keys()
+          .then((keys) => keys.forEach((k) => caches.delete(k)))
+          .catch(() => {});
+      }
+      return;
+    }
     navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .catch(() => {});
