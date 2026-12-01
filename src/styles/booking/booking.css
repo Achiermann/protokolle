@@ -1244,8 +1244,9 @@
   white-space: nowrap;
 }
 
+/* Name: cut off at 11rem, so Agentur / Act follows close behind. */
 .booking-persona-cell {
-  max-width: 14rem;
+  max-width: 11rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1253,10 +1254,14 @@
 
 .booking-persona-col-agency .booking-persona-cell,
 .booking-persona-col-function .booking-persona-cell,
-.booking-persona-col-industry .booking-persona-cell,
 .booking-persona-col-district .booking-persona-cell,
 .booking-persona-col-city .booking-persona-cell {
   max-width: 9rem;
+}
+
+/* Branche: about "Kunst/Kultur"; "Musik, Business" ends in "…". */
+.booking-persona-col-industry .booking-persona-cell {
+  max-width: 6.5rem;
 }
 
 .booking-persona-col-job_title .booking-persona-cell {
@@ -1295,4 +1300,15 @@
 .main-content .booking-persona-detail .booking-fact {
   grid-template-columns: 6.5rem minmax(0, 1fr);
   gap: var(--space-2);
+}
+
+/* Tel: icon only, centred, as narrow as its header. */
+.entry-list-table.booking-personas-table .booking-persona-col-phone {
+  text-align: center;
+  padding-left: var(--space-2);
+  padding-right: var(--space-2);
+}
+
+.booking-personas-table .booking-persona-col-phone .booking-sort-head {
+  justify-content: center;
 }

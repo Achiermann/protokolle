@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, Plus, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, Phone, Plus, Search } from "lucide-react";
 import { usePersonasStore } from "../../stores/usePersonasStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import PersonaDetail, { personaCountryName } from "./PersonaDetail";
@@ -82,7 +82,14 @@ const COLUMNS = [
   },
   { key: "district", label: "Stadtgebiet", value: (p) => p.district },
   { key: "city", label: "Ort", value: (p) => p.city },
-  { key: "phone", label: "Telefon", value: (p) => p.phone },
+  // Just an icon in the list (number on hover and in the card); sorts
+  // "has a number" first.
+  {
+    key: "phone",
+    label: "Tel",
+    title: "Telefon",
+    value: (p) => (p.phone ? "0" : "1"),
+  },
   {
     key: "website",
     label: "Website",
@@ -279,11 +286,11 @@ export default function BookingPersonas() {
         return (
           p.phone && (
             <a
-              className="booking-link"
+              className="booking-presence"
               href={`tel:${p.phone.split("\n")[0].replace(/[^+0-9]/g, "")}`}
+              aria-label={`Anrufen: ${p.phone.split("\n")[0]}`}
             >
-              {/* One line in the list; the card shows every number. */}
-              {p.phone.split("\n")[0]}
+              <Phone size={15} strokeWidth={1.5} />
             </a>
           )
         );
