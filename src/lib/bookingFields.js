@@ -43,6 +43,19 @@ export const VENUE_TEXT_FIELDS = [
   "kind",
 ];
 
+// Booking › Persona (booking_personas): editable text columns.
+export const PERSONA_TEXT_FIELDS = [
+  "name",
+  "agency",
+  "function",
+  "country",
+  "city",
+  "website",
+  "email",
+  "phone",
+  "notes",
+];
+
 // booking_venues.kind: a club (Venue) or a festival — shown as separate
 // lists under Venues / Festivals, combined everywhere else.
 export const VENUE_KINDS = [

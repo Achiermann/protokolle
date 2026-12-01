@@ -15,6 +15,7 @@ import {
   History,
   FolderKanban,
   MapPin,
+  Users,
 } from "lucide-react";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useAuthStore } from "../stores/useAuthStore";
@@ -205,6 +206,17 @@ export default function Sidebar({
               >
                 <MapPin size={20} />
                 Venues / Festivals
+              </button>
+            )}
+
+            {/* Only workspaces with the persona list (Soybomb). */}
+            {isAdmin && workspace?.booking_personas && (
+              <button
+                className={`sidebar-button ${activeView === "personas" ? "active" : ""}`}
+                onClick={() => handleViewChange("personas")}
+              >
+                <Users size={20} />
+                Persona
               </button>
             )}
           </nav>

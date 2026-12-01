@@ -25,7 +25,7 @@ export async function loadSession() {
     workspaceId
       ? db
           .from("workspace_members")
-          .select("role, workspaces(id, name)")
+          .select("role, workspaces(id, name, booking_personas)")
           .eq("workspace_id", workspaceId)
           .eq("user_id", user.id)
           .maybeSingle()

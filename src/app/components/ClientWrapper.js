@@ -61,6 +61,11 @@ const BookingVenues = dynamic(() => import("./booking/BookingVenues"), {
   loading: viewLoading,
 });
 
+const BookingPersonas = dynamic(() => import("./booking/BookingPersonas"), {
+  ssr: false,
+  loading: viewLoading,
+});
+
 const DEFAULT_VIEW = { p: "list", f: "forderbereiche", b: "projekte" };
 
 // Non-admins only ever see Booking › Projekte and their settings.
@@ -213,6 +218,7 @@ export default function ClientWrapper({
           />
         )}
         {app === "b" && view === "venues" && <BookingVenues />}
+        {app === "b" && view === "personas" && <BookingPersonas />}
 
         {view === "members" && <Settings />}
       </main>

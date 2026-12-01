@@ -1151,3 +1151,52 @@
   font-size: 0.875rem;
   padding: var(--space-1) var(--space-2);
 }
+
+/* Persona: Land / Liste filters and the count next to the search. */
+.booking-personas-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.main-content .booking-personas-filter {
+  width: auto;
+  font-size: 0.8125rem;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-btn);
+}
+
+.booking-personas-count {
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.booking-personas-actions {
+  flex-wrap: wrap;
+}
+
+.booking-personas-table td {
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+}
+
+.booking-personas-more {
+  display: flex;
+  justify-content: center;
+  margin: var(--space-3) 0;
+}
+
+.booking-persona-delete {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  font-size: 0.8125rem;
+}
+
+.booking-persona-delete .member-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
