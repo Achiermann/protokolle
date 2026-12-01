@@ -2,7 +2,16 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, Check, MapPin, Search, X } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Mail,
+  MapPin,
+  Phone,
+  Search,
+  X,
+} from "lucide-react";
 import { useBookingStore } from "../../stores/useBookingStore";
 import {
   VENUE_KINDS,
@@ -105,30 +114,27 @@ const LIST_COLUMNS = [
   "relevant",
 ];
 
-// Column groups with a light background so each reads as one block:
-// Land · Region · Stadt (grey) and Kontakt · Mail · Tel (blue).
-const GEO_COLUMNS = ["country", "canton", "city"];
-const CONTACT_COLUMNS = ["contact", "mail", "phone"];
-const groupClass = (key) =>
-  GEO_COLUMNS.includes(key)
-    ? "booking-venue-geo"
-    : CONTACT_COLUMNS.includes(key)
-      ? `booking-venue-contact-col${key === "contact" ? "" : " booking-venue-check"}`
-      : key === "relevant"
-        ? "booking-venue-check"
-        : "";
+// Column groups framed by thin vertical lines (as in Persona): Land ·
+// Region · Stadt and Kontakt · Mail · Tel. Inside a country tab the Land
+// column is gone, so the geo group starts at Region.
+const groupClass = (key, country) => {
+  const classes = [];
+  if (key === (country === ALL ? "country" : "canton") || key === "contact")
+    classes.push("booking-group-start");
+  if (key === "city" || key === "phone") classes.push("booking-group-end");
+  if (["mail", "phone", "relevant"].includes(key))
+    classes.push("booking-venue-check");
+  return classes.join(" ");
+};
 
-// Thin ✓ / ✗ for the Mail and Tel columns; ✓ links to the address/number.
+// Mail / Tel columns: a thin mail or phone icon linking to the address /
+// number, nothing when there is none (same as the Personas list).
 const PRESENT_ICON = { size: 15, strokeWidth: 1.5 };
-function Presence({ href, title }) {
-  if (!href) {
-    return (
-      <X {...PRESENT_ICON} aria-label="fehlt" className="booking-presence" />
-    );
-  }
+function Presence({ href, title, icon: Icon }) {
+  if (!href) return null;
   return (
     <a href={href} title={title} className="booking-presence">
-      <Check {...PRESENT_ICON} aria-label={title} />
+      <Icon {...PRESENT_ICON} aria-label={title} />
     </a>
   );
 }
@@ -310,12 +316,21 @@ export default function BookingVenues() {
           )
         );
       case "contact":
-        return venue.contact_name || "–";
+        // Cut off at 12rem; the full name on hover and in the card.
+        return (
+          <div
+            className="booking-venue-contact-cell"
+            title={venue.contact_name || undefined}
+          >
+            {venue.contact_name || "–"}
+          </div>
+        );
       case "mail":
         return (
           <Presence
             href={venue.contact_email && `mailto:${venue.contact_email}`}
             title={venue.contact_email}
+            icon={Mail}
           />
         );
       case "phone":
@@ -323,6 +338,7 @@ export default function BookingVenues() {
           <Presence
             href={venue.phone && `tel:${venue.phone.replace(/\s+/g, "")}`}
             title={venue.phone}
+            icon={Phone}
           />
         );
       case "relevant":
@@ -511,7 +527,7 @@ export default function BookingVenues() {
                 {columns.map((c) => (
                   <th
                     key={c.key}
-                    className={`entry-list-table-th-sortable ${groupClass(c.key)}`}
+                    className={`entry-list-table-th-sortable ${groupClass(c.key, country)}`}
                     aria-sort={
                       sortBy === c.key
                         ? sortDir === "asc"
@@ -555,7 +571,7 @@ export default function BookingVenues() {
                             ? "booking-venue-name"
                             : c.key === "shows"
                               ? "booking-venue-shows"
-                              : groupClass(c.key) || undefined
+                              : groupClass(c.key, country) || undefined
                         }
                       >
                         {renderCell(c.key, venue)}

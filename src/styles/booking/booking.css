@@ -210,7 +210,8 @@
   transition: background-color 0.1s ease;
 }
 
-.booking-editable:hover {
+.booking-editable:hover,
+.booking-editable.is-open {
   background-color: var(--marker-yellow);
 }
 
@@ -1062,36 +1063,29 @@
   outline-offset: 2px;
 }
 
+/* "Zusage für 10.02.27", "Im Kontakt seit …": the date continues the status
+   as one line of text — same font and colour, a plain word space apart. */
 .booking-status-date {
-  margin-left: var(--space-2);
-  color: var(--color-muted);
+  margin-left: 0.3em;
+  color: inherit;
 }
 
-/* Auswahl › Zusage: "für [Datum] ✓ ✗" while the gig date is entered. */
-.booking-zusage-entry {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.main-content .booking-venues-table input.booking-zusage-date {
-  width: auto;
-  padding: 0 var(--space-1);
-  font: inherit;
-}
-
-/* The saved "für 12.03.27" — click to change the gig date. */
+/* The "für 12.03.27" of a Zusage — click to change the gig date (opens the
+   calendar, see DatePicker). */
 .main-content .booking-venues-table button.booking-zusage-change {
   padding: 0;
   border: none;
   border-radius: var(--radius-btn);
   background: transparent;
+  color: inherit;
   font: inherit;
   cursor: pointer;
 }
 
-.main-content .booking-venues-table button.booking-zusage-change:hover {
+.main-content .booking-venues-table button.booking-zusage-change:hover,
+.main-content .booking-venues-table button.booking-zusage-change.is-open {
   background-color: var(--marker-yellow);
+  color: inherit;
 }
 
 /* Status cell tint: nicht angeschrieben = very light red, im Kontakt =
@@ -1161,6 +1155,31 @@
 .booking-note-detail-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Auswahl › unfolded info box (Kommentar · Feedback): laid out like the
+   Venues info card — venue name on top, Roboto — with more height and the
+   text at the size of its section title. */
+.booking-selection-detail {
+  padding-top: var(--space-6);
+  row-gap: var(--space-5);
+}
+
+.main-content .booking-selection-detail .booking-card-title {
+  font-size: 1rem;
+  margin-bottom: var(--space-3);
+}
+
+.main-content .booking-selection-detail .booking-note-detail-text {
+  min-height: 4.8em;
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.entry-list-table.booking-venues-table
+  .booking-venue-detail-row
+  > td:has(.booking-selection-detail) {
+  padding-bottom: var(--space-6);
 }
 
 /* Booking › Auswahl: Absage greys out the whole row (status tints too). */
@@ -1272,14 +1291,25 @@
   max-width: 7.5rem;
 }
 
-/* Column groups (Branche … Bezeichnung, Land … Ort): thin grey vertical
-   lines left and right, white background. */
-.booking-personas-table .booking-persona-group-start {
+/* Column groups in the Venues and Persona lists (Land … Stadt, Kontakt …
+   Tel, Branche … Bezeichnung, Land … Ort): thin grey vertical lines left
+   and right, white background. The detail row underneath has none. */
+.booking-venues-table .booking-venue-row .booking-group-start,
+.booking-venues-table thead .booking-group-start {
   border-left: 1px solid var(--color-border-soft);
 }
 
-.booking-personas-table .booking-persona-group-end {
+.booking-venues-table .booking-venue-row .booking-group-end,
+.booking-venues-table thead .booking-group-end {
   border-right: 1px solid var(--color-border-soft);
+}
+
+/* Venues › Kontakt: one line, cut off at 12rem. */
+.booking-venue-contact-cell {
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* Tighter horizontal padding than the Venues table. */

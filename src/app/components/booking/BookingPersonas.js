@@ -484,7 +484,7 @@ export default function BookingPersonas() {
                 {COLUMNS.map((c) => (
                   <th
                     key={c.key}
-                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}${c.icon ? " booking-persona-icon-col" : ""}${c.groupStart ? " booking-persona-group-start" : ""}${c.groupEnd ? " booking-persona-group-end" : ""}`}
+                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}${c.icon ? " booking-persona-icon-col" : ""}${c.groupStart ? " booking-group-start" : ""}${c.groupEnd ? " booking-group-end" : ""}`}
                     title={c.title}
                     aria-sort={
                       sortBy === c.key
@@ -523,7 +523,7 @@ export default function BookingPersonas() {
                     {COLUMNS.map((c) => (
                       <td
                         key={c.key}
-                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}${c.icon ? " booking-persona-icon-col" : ""}${c.groupStart ? " booking-persona-group-start" : ""}${c.groupEnd ? " booking-persona-group-end" : ""}`}
+                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}${c.icon ? " booking-persona-icon-col" : ""}${c.groupStart ? " booking-group-start" : ""}${c.groupEnd ? " booking-group-end" : ""}`}
                         // Cut-off or abbreviated text: the full value on hover.
                         title={
                           c.key === "country"
