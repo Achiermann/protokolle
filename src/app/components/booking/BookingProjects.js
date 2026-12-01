@@ -1,6 +1,13 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import toast from "react-hot-toast";
 import {
   Check,
@@ -10,6 +17,7 @@ import {
   Mail,
   Phone,
   Plus,
+  Send,
   X,
 } from "lucide-react";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
@@ -21,6 +29,9 @@ import ShowCard from "./ShowCard";
 import ProjectPanel from "./ProjectPanel";
 import EditableField from "./EditableField";
 import NoteClip from "./NoteClip";
+import MailoutPanel from "./MailoutPanel";
+import { useMailoutStore } from "../../stores/useMailoutStore";
+import DatePicker from "../DatePicker";
 import { formatDate, showTabLabel, showTitle } from "./bookingFormat";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
@@ -73,11 +84,28 @@ const VENUE_STATUSES = [
   { key: "absage", label: "Absage", since: "am" },
 ];
 
+// Status badge colours: the Themen palette (entry-list-item-topic-c*), from
+// open (red) through contact (gold → blue) to Zusage (green); Absage grey.
+const STATUS_PILL = {
+  nicht_angeschrieben: "entry-list-item-topic-c9",
+  angeschrieben: "entry-list-item-topic-c7",
+  nachgehakt: "entry-list-item-topic-c8",
+  im_kontakt: "entry-list-item-topic-c3",
+  zusage: "entry-list-item-topic-c5",
+  absage: "booking-status-pill-neutral",
+};
+
 // 2026-11-30 → 30.11.26
 const formatShortDate = (iso) => {
   const [y, m, d] = iso.split("-");
   return `${d}.${m}.${y.slice(2)}`;
 };
+
+// Timestamp → its calendar day in Switzerland (2026-12-03).
+const swissIsoDate = (timestamp) =>
+  new Date(timestamp).toLocaleDateString("sv-SE", {
+    timeZone: "Europe/Zurich",
+  });
 
 const todayIso = () => {
   const d = new Date();
@@ -94,6 +122,9 @@ const todayIso = () => {
 export default function BookingProjects({
   mode = "public",
   scope = "current",
+  // Sidebar › Mailvorlagen / Einstellungen (Mail-Konto) — from Neues Mailout.
+  onOpenMailout,
+  onOpenSettings,
 }) {
   // *** VARIABLES ***
   const allProjects = useBookingStore((state) => state.projects);
@@ -145,6 +176,9 @@ export default function BookingProjects({
   );
   const [pdfBusy, setPdfBusy] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Booking › Auswahl › Neues Mailout: { projectId, venueIds } while open —
+  // the venues ticked in the table's Mailout column.
+  const [mailout, setMailout] = useState(null);
 
   const project =
     projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
@@ -198,6 +232,20 @@ export default function BookingProjects({
   const showVenueSwitch = isIntern && bookingView === "all";
   // Auswahl adds Kommentar · Status · Feedback (per project × venue).
   const isSelectionView = bookingView === "selection";
+  const venueMail = useMailoutStore((state) => state.venueMail);
+  const syncProject = useMailoutStore((state) => state.syncProject);
+  const mailByVenue = useMemo(
+    () =>
+      new Map(
+        venueMail
+          .filter((r) => r.project_id === project?.id)
+          .map((r) => [r.venue_id, r]),
+      ),
+    [venueMail, project?.id],
+  );
+  // Neues Mailout open for this project: the table gets its Mailout column.
+  const mailoutActive =
+    isIntern && isSelectionView && mailout?.projectId === project?.id;
   const venueStateById = useMemo(
     () =>
       new Map(
@@ -233,6 +281,15 @@ export default function BookingProjects({
   useEffect(() => {
     ensureBooking();
   }, [ensureBooking]);
+
+  // Booking › Auswahl: read the mailbox back once per page load — sent
+  // Mailout mails → Angeschrieben / Nachgehakt, replies → Im Kontakt.
+  const syncProjectId =
+    isIntern && tab?.key === "booking" && isSelectionView ? project?.id : null;
+  useEffect(() => {
+    if (!syncProjectId) return;
+    syncProject(syncProjectId).catch((error) => toast.error(error.message));
+  }, [syncProjectId, syncProject]);
 
   useEffect(() => {
     try {
@@ -317,6 +374,23 @@ export default function BookingProjects({
       return next;
     });
 
+  // Neues Mailout: every listed venue with an address starts ticked.
+  const startMailout = () =>
+    setMailout({
+      projectId: project.id,
+      venueIds: new Set(
+        listedVenues.filter((v) => v.contact_email?.trim()).map((v) => v.id),
+      ),
+    });
+
+  const toggleMailoutVenue = (venueId) =>
+    setMailout((prev) => {
+      const venueIds = new Set(prev.venueIds);
+      if (venueIds.has(venueId)) venueIds.delete(venueId);
+      else venueIds.add(venueId);
+      return { ...prev, venueIds };
+    });
+
   const saveVenueState = async (venueId, updates) => {
     if (!project) return;
     try {
@@ -333,6 +407,9 @@ export default function BookingProjects({
   // Venue whose Zusage date is being entered: { venueId, date }.
   const [zusageDraft, setZusageDraft] = useState(null);
   const [zusageBusy, setZusageBusy] = useState(false);
+  // The "für <Datum>" the Zusage calendar opens under.
+  const zusageAnchorRef = useRef(null);
+  const closeZusage = useCallback(() => setZusageDraft(null), []);
 
   // Every status except "Nicht angeschrieben" / "Zusage" stamps today's date;
   // back to "Nicht angeschrieben" clears it. "Zusage" first asks for the date
@@ -356,9 +433,9 @@ export default function BookingProjects({
   // "Zusage für <Datum>": saves the status with that date and puts the gig
   // into the project — a new show at the venue (Shows + Tourplan), or the
   // existing one moved to that date.
-  const confirmZusage = async () => {
-    if (!project || !zusageDraft?.date || zusageBusy) return;
-    const { venueId, date } = zusageDraft;
+  const confirmZusage = async (date) => {
+    if (!project || !zusageDraft || !date || zusageBusy) return;
+    const { venueId } = zusageDraft;
     setZusageBusy(true);
     try {
       await updateProjectVenue(project.id, venueId, {
@@ -620,286 +697,382 @@ export default function BookingProjects({
             </p>
           </div>
         ) : (
-          <div className="booking-venues-scroll">
-            <table
-              className={`entry-list-table booking-venues-table ${bookingView === "selection" ? "booking-venues-selection" : ""}`}
-            >
-              <thead>
-                <tr>
-                  {showVenueSwitch && (
-                    <th className="booking-venue-select">Auswahl</th>
-                  )}
-                  {isSelectionView && (
-                    <th className="booking-venue-expand" aria-label="Details" />
-                  )}
-                  <th>Venue / Festival</th>
-                  <th className="booking-venue-geo">Land</th>
-                  <th className="booking-venue-geo">Region</th>
-                  <th className="booking-venue-geo">Stadt</th>
-                  <th>Kontakt</th>
-                  {isSelectionView && <th>Status</th>}
-                  {isSelectionView && (
-                    <th className="booking-venue-note">Feedback</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody>
-                {listedVenues.map((v) => {
-                  const venueState = venueStateById.get(v.id);
-                  const status = venueState?.status || "nicht_angeschrieben";
-                  const statusInfo =
-                    VENUE_STATUSES.find((s) => s.key === status) ||
-                    VENUE_STATUSES[0];
-                  // Zusage shows the gig's date (its show, which may have been
-                  // moved in the Tourplan since); other statuses their stamp.
-                  const statusDate =
-                    (status === "zusage" && showAtVenue(v.id)?.show_date) ||
-                    venueState?.contacted_on;
-                  const zusageDraftHere = zusageDraft?.venueId === v.id;
-                  // Every Auswahl row has the arrow: the Kommentar lives only
-                  // in the unfolded info box (Feedback stays in its column).
-                  const hasMore = isSelectionView;
-                  const expanded = hasMore && expandedVenues.has(v.id);
-                  return (
-                    <Fragment key={v.id}>
-                      <tr
-                        className={`entry-list-table-row ${isSelectionView && status === "absage" ? "booking-venue-row-declined" : ""}`}
-                      >
-                        {showVenueSwitch && (
-                          <td className="booking-venue-select">
-                            {/* Same thin ✓ / ✗ as Mail · Tel in Venues:
-                            ✓ = in der Auswahl, ✗ = nicht. Click flips. */}
-                            <button
-                              type="button"
-                              role="switch"
-                              className="booking-presence booking-select-toggle"
-                              aria-checked={selectedVenueIds.has(v.id)}
-                              aria-label={`${v.name} in der Auswahl`}
-                              title={
-                                selectedVenueIds.has(v.id)
-                                  ? "Aus der Auswahl nehmen"
-                                  : "Zur Auswahl hinzufügen"
-                              }
-                              onClick={() => handleToggleVenue(v.id)}
-                            >
-                              {selectedVenueIds.has(v.id) ? (
-                                <Check size={15} strokeWidth={1.5} />
-                              ) : (
-                                <X size={15} strokeWidth={1.5} />
-                              )}
-                            </button>
-                          </td>
-                        )}
-                        {isSelectionView && (
-                          <td className="booking-venue-expand">
-                            {hasMore && (
+          <>
+            <div className="booking-venues-scroll">
+              <table
+                className={`entry-list-table booking-venues-table ${bookingView === "selection" ? "booking-venues-selection" : ""}`}
+              >
+                <thead>
+                  <tr>
+                    {mailoutActive && (
+                      <th className="booking-venue-select">Mailout</th>
+                    )}
+                    {showVenueSwitch && (
+                      <th className="booking-venue-select">Auswahl</th>
+                    )}
+                    {isSelectionView && (
+                      <th
+                        className="booking-venue-expand"
+                        aria-label="Details"
+                      />
+                    )}
+                    <th>Venue / Festival</th>
+                    {/* Land · Region · Stadt framed by thin vertical lines,
+                  as in Venues. */}
+                    <th className="booking-group-start">Land</th>
+                    <th>Region</th>
+                    <th className="booking-group-end">Stadt</th>
+                    <th>Kontakt</th>
+                    {isSelectionView && <th>Status</th>}
+                    {isSelectionView && (
+                      <th className="booking-venue-note">Feedback</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody>
+                  {listedVenues.map((v) => {
+                    const venueState = venueStateById.get(v.id);
+                    const status = venueState?.status || "nicht_angeschrieben";
+                    const statusInfo =
+                      VENUE_STATUSES.find((s) => s.key === status) ||
+                      VENUE_STATUSES[0];
+                    // Zusage shows the gig's date (its show, which may have been
+                    // moved in the Tourplan since); other statuses their stamp.
+                    const statusDate =
+                      (status === "zusage" && showAtVenue(v.id)?.show_date) ||
+                      venueState?.contacted_on;
+                    const zusageDraftHere = zusageDraft?.venueId === v.id;
+                    // Every Auswahl row has the arrow: the Kommentar lives only
+                    // in the unfolded info box (Feedback stays in its column).
+                    const hasMore = isSelectionView;
+                    const expanded = hasMore && expandedVenues.has(v.id);
+                    return (
+                      <Fragment key={v.id}>
+                        <tr
+                          className={`entry-list-table-row ${isSelectionView && status === "absage" ? "booking-venue-row-declined" : ""}`}
+                        >
+                          {mailoutActive && (
+                            <td className="booking-venue-select">
+                              {/* ✓ = bekommt einen Entwurf, ✗ = nicht. Without
+                              an address there is nothing to tick. */}
                               <button
                                 type="button"
+                                role="switch"
                                 className="booking-presence booking-select-toggle"
-                                aria-expanded={expanded}
-                                aria-label={
-                                  expanded
-                                    ? "Infos zuklappen"
-                                    : "Infos anzeigen (Kommentar, Feedback)"
+                                aria-checked={mailout.venueIds.has(v.id)}
+                                aria-label={`Mailout an ${v.name}`}
+                                disabled={!v.contact_email?.trim()}
+                                title={
+                                  !v.contact_email?.trim()
+                                    ? "Keine E-Mail-Adresse"
+                                    : mailout.venueIds.has(v.id)
+                                      ? "Kein Mailout an diese Venue"
+                                      : "Mailout an diese Venue"
                                 }
-                                onClick={() => toggleExpanded(v.id)}
+                                onClick={() => toggleMailoutVenue(v.id)}
                               >
-                                {expanded ? (
-                                  <ChevronDown size={15} strokeWidth={1.5} />
+                                {mailout.venueIds.has(v.id) ? (
+                                  <Check size={15} strokeWidth={1.5} />
                                 ) : (
-                                  <ChevronRight size={15} strokeWidth={1.5} />
+                                  <X size={15} strokeWidth={1.5} />
                                 )}
                               </button>
-                            )}
-                          </td>
-                        )}
-                        <td className="booking-venue-name">{v.name}</td>
-                        <td className="booking-venue-geo">{v.country}</td>
-                        <td className="booking-venue-geo">{v.canton}</td>
-                        <td className="booking-venue-geo">{v.city}</td>
-                        {/* Mail icon (if an address), Tel icon (if a number),
+                            </td>
+                          )}
+                          {showVenueSwitch && (
+                            <td className="booking-venue-select">
+                              {/* Same thin ✓ / ✗ as Mail · Tel in Venues:
+                            ✓ = in der Auswahl, ✗ = nicht. Click flips. */}
+                              <button
+                                type="button"
+                                role="switch"
+                                className="booking-presence booking-select-toggle"
+                                aria-checked={selectedVenueIds.has(v.id)}
+                                aria-label={`${v.name} in der Auswahl`}
+                                title={
+                                  selectedVenueIds.has(v.id)
+                                    ? "Aus der Auswahl nehmen"
+                                    : "Zur Auswahl hinzufügen"
+                                }
+                                onClick={() => handleToggleVenue(v.id)}
+                              >
+                                {selectedVenueIds.has(v.id) ? (
+                                  <Check size={15} strokeWidth={1.5} />
+                                ) : (
+                                  <X size={15} strokeWidth={1.5} />
+                                )}
+                              </button>
+                            </td>
+                          )}
+                          {isSelectionView && (
+                            <td className="booking-venue-expand">
+                              {hasMore && (
+                                <button
+                                  type="button"
+                                  className="booking-presence booking-select-toggle"
+                                  aria-expanded={expanded}
+                                  aria-label={
+                                    expanded
+                                      ? "Infos zuklappen"
+                                      : "Infos anzeigen (Kommentar, Feedback)"
+                                  }
+                                  onClick={() => toggleExpanded(v.id)}
+                                >
+                                  {expanded ? (
+                                    <ChevronDown size={15} strokeWidth={1.5} />
+                                  ) : (
+                                    <ChevronRight size={15} strokeWidth={1.5} />
+                                  )}
+                                </button>
+                              )}
+                            </td>
+                          )}
+                          <td className="booking-venue-name">{v.name}</td>
+                          <td className="booking-group-start">{v.country}</td>
+                          <td>{v.canton}</td>
+                          <td className="booking-group-end">{v.city}</td>
+                          {/* Mail icon (if an address), Tel icon (if a number),
                         then the contact's name. */}
-                        <td>
-                          <span className="booking-venue-contact">
-                            {v.contact_email && (
-                              <a
-                                className="booking-link"
-                                href={`mailto:${v.contact_email}`}
-                                title={v.contact_email}
-                                aria-label={`E-Mail an ${v.contact_email}`}
+                          <td>
+                            <span className="booking-venue-contact">
+                              {v.contact_email && (
+                                <a
+                                  className="booking-link"
+                                  href={`mailto:${v.contact_email}`}
+                                  title={v.contact_email}
+                                  aria-label={`E-Mail an ${v.contact_email}`}
+                                >
+                                  <Mail size={14} />
+                                </a>
+                              )}
+                              {v.phone && (
+                                <a
+                                  className="booking-link"
+                                  href={`tel:${v.phone.replace(/\s+/g, "")}`}
+                                  title={v.phone}
+                                  aria-label={`Anrufen: ${v.phone}`}
+                                >
+                                  <Phone size={14} />
+                                </a>
+                              )}
+                              {v.contact_name}
+                            </span>
+                          </td>
+                          {isSelectionView && (
+                            <td
+                              className={`booking-venue-status booking-status-${status}`}
+                            >
+                              {/* Status + date as one Themen badge, coloured
+                              per status (STATUS_PILL). */}
+                              <span
+                                className={`entry-list-item-topic booking-status-pill ${STATUS_PILL[zusageDraftHere ? "zusage" : status]}`}
                               >
-                                <Mail size={14} />
-                              </a>
-                            )}
-                            {v.phone && (
-                              <a
-                                className="booking-link"
-                                href={`tel:${v.phone.replace(/\s+/g, "")}`}
-                                title={v.phone}
-                                aria-label={`Anrufen: ${v.phone}`}
-                              >
-                                <Phone size={14} />
-                              </a>
-                            )}
-                            {v.contact_name}
-                          </span>
-                        </td>
-                        {isSelectionView && (
-                          <td
-                            className={`booking-venue-status booking-status-${status}`}
-                          >
-                            {isIntern ? (
-                              <select
-                                className="booking-status-select"
-                                aria-label={`Status ${v.name}`}
-                                value={zusageDraftHere ? "zusage" : status}
-                                onChange={(e) =>
-                                  handleStatusChange(v.id, e.target.value)
+                                {isIntern ? (
+                                  // The label is plain text (as wide as the
+                                  // word, so "für …" follows right after);
+                                  // the dropdown lies invisibly on top of it.
+                                  <span className="booking-status-label">
+                                    {
+                                      (zusageDraftHere
+                                        ? VENUE_STATUSES.find(
+                                            (s) => s.key === "zusage",
+                                          )
+                                        : statusInfo
+                                      ).label
+                                    }
+                                    <select
+                                      className="booking-status-select"
+                                      aria-label={`Status ${v.name}`}
+                                      value={
+                                        zusageDraftHere ? "zusage" : status
+                                      }
+                                      onChange={(e) =>
+                                        handleStatusChange(v.id, e.target.value)
+                                      }
+                                    >
+                                      {VENUE_STATUSES.map((s) => (
+                                        <option key={s.key} value={s.key}>
+                                          {s.label}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </span>
+                                ) : (
+                                  statusInfo.label
+                                )}
+                                {zusageDraftHere ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      ref={zusageAnchorRef}
+                                      className="booking-status-date booking-zusage-change is-open"
+                                      aria-haspopup="dialog"
+                                      aria-expanded="true"
+                                      onClick={closeZusage}
+                                    >
+                                      für {formatShortDate(zusageDraft.date)}
+                                    </button>
+                                    <DatePicker
+                                      anchorRef={zusageAnchorRef}
+                                      value={zusageDraft.date}
+                                      rangeStart={project?.start_date}
+                                      rangeEnd={project?.end_date}
+                                      disabled={zusageBusy}
+                                      label={`Datum der Show ${v.name}`}
+                                      onSelect={confirmZusage}
+                                      onClose={closeZusage}
+                                    />
+                                  </>
+                                ) : (
+                                  statusInfo.since &&
+                                  statusDate &&
+                                  (isIntern && status === "zusage" ? (
+                                    <button
+                                      type="button"
+                                      className="booking-status-date booking-zusage-change"
+                                      title="Datum der Show ändern"
+                                      onClick={() =>
+                                        setZusageDraft({
+                                          venueId: v.id,
+                                          date: statusDate,
+                                        })
+                                      }
+                                    >
+                                      {statusInfo.since}{" "}
+                                      {formatShortDate(statusDate)}
+                                    </button>
+                                  ) : (
+                                    <span className="booking-status-date">
+                                      {statusInfo.since}{" "}
+                                      {formatShortDate(statusDate)}
+                                    </span>
+                                  ))
+                                )}
+                              </span>
+                            </td>
+                          )}
+                          {isSelectionView && (
+                            <td className="booking-venue-note">
+                              <NoteClip
+                                text={venueState?.feedback}
+                                onOverflowChange={(cut) =>
+                                  reportOverflow(v.id, "feedback", cut)
                                 }
                               >
-                                {VENUE_STATUSES.map((s) => (
-                                  <option key={s.key} value={s.key}>
-                                    {s.label}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              statusInfo.label
-                            )}
-                            {zusageDraftHere ? (
-                              <span className="booking-status-date booking-zusage-entry">
-                                für
-                                <input
-                                  type="date"
-                                  className="booking-zusage-date"
-                                  aria-label={`Datum der Show ${v.name}`}
-                                  value={zusageDraft.date}
-                                  autoFocus
-                                  onChange={(e) =>
-                                    setZusageDraft({
-                                      venueId: v.id,
-                                      date: e.target.value,
-                                    })
-                                  }
-                                  onKeyDown={(e) => {
-                                    if (e.key === "Enter") confirmZusage();
-                                    if (e.key === "Escape")
-                                      setZusageDraft(null);
-                                  }}
-                                />
-                                <button
-                                  type="button"
-                                  className="booking-presence booking-select-toggle"
-                                  aria-label="Zusage speichern"
-                                  title="Zusage speichern"
-                                  disabled={!zusageDraft.date || zusageBusy}
-                                  onClick={confirmZusage}
-                                >
-                                  <Check size={15} strokeWidth={1.5} />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="booking-presence booking-select-toggle"
-                                  aria-label="Abbrechen"
-                                  title="Abbrechen"
-                                  onClick={() => setZusageDraft(null)}
-                                >
-                                  <X size={15} strokeWidth={1.5} />
-                                </button>
-                              </span>
-                            ) : (
-                              statusInfo.since &&
-                              statusDate &&
-                              (isIntern && status === "zusage" ? (
-                                <button
-                                  type="button"
-                                  className="booking-status-date booking-zusage-change"
-                                  title="Datum der Show ändern"
-                                  onClick={() =>
-                                    setZusageDraft({
-                                      venueId: v.id,
-                                      date: statusDate,
-                                    })
-                                  }
-                                >
-                                  {statusInfo.since}{" "}
-                                  {formatShortDate(statusDate)}
-                                </button>
-                              ) : (
-                                <span className="booking-status-date">
-                                  {statusInfo.since}{" "}
-                                  {formatShortDate(statusDate)}
-                                </span>
-                              ))
-                            )}
-                          </td>
-                        )}
-                        {isSelectionView && (
-                          <td className="booking-venue-note">
-                            <NoteClip
-                              text={venueState?.feedback}
-                              onOverflowChange={(cut) =>
-                                reportOverflow(v.id, "feedback", cut)
-                              }
-                            >
-                              {isIntern ? (
-                                <EditableField
-                                  multiline
-                                  label="Feedback"
-                                  placeholder="—"
-                                  value={venueState?.feedback}
-                                  onSave={(feedback) =>
-                                    saveVenueState(v.id, { feedback })
-                                  }
-                                />
-                              ) : (
-                                venueState?.feedback || "—"
-                              )}
-                            </NoteClip>
-                          </td>
-                        )}
-                      </tr>
-                      {expanded && (
-                        <tr className="booking-venue-detail-row">
-                          <td colSpan={11}>
-                            {/* Same card as under a row in Venues. */}
-                            <div className="booking-sheet booking-venue-detail">
-                              {[
-                                ["Kommentar", "comment"],
-                                ["Feedback", "feedback"],
-                              ].map(([label, key]) => (
-                                <section key={key}>
-                                  <h3 className="booking-card-title">
-                                    {label}
-                                  </h3>
-                                  <div className="booking-note-detail-text">
-                                    {isIntern ? (
-                                      <EditableField
-                                        multiline
-                                        label={label}
-                                        value={venueState?.[key]}
-                                        onSave={(value) =>
-                                          saveVenueState(v.id, {
-                                            [key]: value,
-                                          })
-                                        }
-                                      />
-                                    ) : (
-                                      venueState?.[key] || "—"
-                                    )}
-                                  </div>
-                                </section>
-                              ))}
-                            </div>
-                          </td>
+                                {isIntern ? (
+                                  <EditableField
+                                    multiline
+                                    label="Feedback"
+                                    placeholder="—"
+                                    value={venueState?.feedback}
+                                    onSave={(feedback) =>
+                                      saveVenueState(v.id, { feedback })
+                                    }
+                                  />
+                                ) : (
+                                  venueState?.feedback || "—"
+                                )}
+                              </NoteClip>
+                            </td>
+                          )}
                         </tr>
-                      )}
-                    </Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        {expanded && (
+                          <tr className="booking-venue-detail-row">
+                            <td colSpan={11}>
+                              {/* Same card as under a row in Venues. */}
+                              <div className="booking-sheet booking-venue-detail booking-selection-detail">
+                                <h2 className="booking-venue-detail-name">
+                                  {v.name}
+                                </h2>
+                                {[
+                                  ["Kommentar", "comment"],
+                                  ["Feedback", "feedback"],
+                                ].map(([label, key]) => (
+                                  <section key={key}>
+                                    <h3 className="booking-card-title">
+                                      {label}
+                                    </h3>
+                                    <div className="booking-note-detail-text">
+                                      {isIntern ? (
+                                        <EditableField
+                                          multiline
+                                          label={label}
+                                          value={venueState?.[key]}
+                                          onSave={(value) =>
+                                            saveVenueState(v.id, {
+                                              [key]: value,
+                                            })
+                                          }
+                                        />
+                                      ) : (
+                                        venueState?.[key] || "—"
+                                      )}
+                                    </div>
+                                  </section>
+                                ))}
+                                {/* Read back from the connected mailbox
+                                    (admins only, see mail-sync). */}
+                                {isIntern &&
+                                  mailByVenue.get(v.id)?.reply_at && (
+                                    <section>
+                                      <h3 className="booking-card-title">
+                                        Letzte Antwort
+                                      </h3>
+                                      <p className="booking-muted mailout-reply-meta">
+                                        {formatShortDate(
+                                          swissIsoDate(
+                                            mailByVenue.get(v.id).reply_at,
+                                          ),
+                                        )}
+                                        {mailByVenue.get(v.id).reply_from &&
+                                          ` · ${mailByVenue.get(v.id).reply_from}`}
+                                        {mailByVenue.get(v.id).reply_subject &&
+                                          ` · ${mailByVenue.get(v.id).reply_subject}`}
+                                      </p>
+                                      <div className="booking-note-detail-text mailout-reply-text">
+                                        {mailByVenue.get(v.id).reply_text ||
+                                          "—"}
+                                      </div>
+                                    </section>
+                                  )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </Fragment>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {/* Auswahl › Neues Mailout: drafts for the venues ticked in
+                the Mailout column above. */}
+            {isIntern &&
+              isSelectionView &&
+              (mailoutActive ? (
+                <MailoutPanel
+                  key={project.id}
+                  project={project}
+                  venues={listedVenues.filter((v) =>
+                    mailout.venueIds.has(v.id),
+                  )}
+                  onClose={() => setMailout(null)}
+                  onOpenMailout={onOpenMailout}
+                  onOpenSettings={onOpenSettings}
+                />
+              ) : (
+                <div className="mailout-open">
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={startMailout}
+                  >
+                    <Send size={16} />
+                    Neues Mailout
+                  </button>
+                </div>
+              ))}
+          </>
         ))}
 
       {project && tab?.key === "shows" && projectShows.length === 0 && (

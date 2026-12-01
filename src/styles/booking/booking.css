@@ -305,10 +305,13 @@
 }
 
 /* Gig data in two columns under the full-width title + address. */
+/* Left column (Setlänge, Adresse, Ablauf …) at a fixed width, so the right
+   one (Kontakte, Line-up …) sits closer to it instead of at the middle;
+   the right column takes the remaining width. */
 .booking-sheet-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 var(--space-7);
+  grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+  gap: 0 var(--space-6);
   align-items: start;
   margin-top: var(--space-6);
 }
@@ -760,46 +763,66 @@
 }
 
 /* Projekte › Shows: the unfolded info card under a row — the Tourplan's
-   data, compact: small sections side by side, tighter type and spacing. */
+   data in sections side by side. Type, spacing and title exactly as the
+   Venues info card (.booking-venue-detail). */
 .booking-shows-table .booking-shows-detail-row > td {
-  padding: 0 var(--space-3) var(--space-5);
+  padding: 0 var(--space-4) var(--space-5);
 }
 
 .booking-show-card {
-  padding: var(--space-4);
-  border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius-sm);
+  /* Air between the clicked row and its details */
+  padding-top: var(--space-5);
+}
+
+/* Show / venue name across the whole card, like the Venues card. */
+.main-content .booking-show-card .booking-show-card-name {
+  margin: 0 0 var(--space-5);
+  font-size: 1.25rem;
+  font-weight: 600;
 }
 
 .booking-show-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-  gap: var(--space-4) var(--space-6);
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-5) var(--space-7);
 }
 
 .booking-show-card .booking-card-title {
-  font-size: 0.875rem;
-  margin-bottom: var(--space-2);
+  font-size: 0.9375rem;
+  margin-bottom: var(--space-3);
 }
 
 .booking-show-card .booking-facts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.main-content .booking-show-card .booking-fact {
+  grid-template-columns: 7rem minmax(0, 1fr);
+  gap: var(--space-3);
+  align-items: baseline;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  min-height: 1.5em;
+}
+
+.booking-show-card .booking-schedule,
+.booking-show-card .booking-pre {
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.booking-show-card .booking-link {
+  display: inline-flex;
+  align-items: center;
   gap: var(--space-1);
-}
-
-.booking-show-card .booking-fact {
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: var(--space-2);
-  font-size: 0.8125rem;
-}
-
-.booking-show-card .booking-schedule {
   font-size: 0.8125rem;
 }
 
 .booking-show-card-actions {
   display: flex;
   justify-content: flex-end;
-  margin-top: var(--space-4);
+  margin-top: var(--space-5);
 }
 
 /* Venues overview: Land · Kanton · Stadt as one light-grey block. */
@@ -1088,36 +1111,67 @@
   color: inherit;
 }
 
-/* Status cell tint: nicht angeschrieben = very light red, im Kontakt =
-   very light blue. Kept on row hover. */
-.booking-venues-table {
-  --status-open-bg: #fdf0f0;
-  --status-contact-bg: #edf4fd;
+/* Status as a Themen badge (.entry-list-item-topic + a -c* colour, see
+   STATUS_PILL): pastel fill, muted text, small radius — in the table's
+   font instead of the badge's monospace. The dropdown and the date inside
+   take the badge colour; hover darkens the whole badge a touch. */
+.main-content .booking-venues-table .booking-status-pill {
+  display: inline-block;
+  font-family: inherit;
+  white-space: nowrap;
+  transition: box-shadow 0.1s ease;
 }
 
-:root[data-theme="dark"] .booking-venues-table {
-  --status-open-bg: #3a2526;
-  --status-contact-bg: #1f2c3d;
+.main-content .booking-venues-table .booking-status-pill:hover,
+.main-content .booking-venues-table .booking-status-pill:has(.is-open) {
+  box-shadow: inset 0 0 0 100vmax rgb(0 0 0 / 0.05);
 }
 
-.booking-venues-table td.booking-status-nicht_angeschrieben,
-.entry-list-table-row:hover td.booking-status-nicht_angeschrieben {
-  background-color: var(--status-open-bg);
+:root[data-theme="dark"]
+  .main-content
+  .booking-venues-table
+  .booking-status-pill:hover {
+  box-shadow: inset 0 0 0 100vmax rgb(255 255 255 / 0.06);
 }
 
-.booking-venues-table td.booking-status-im_kontakt,
-.entry-list-table-row:hover td.booking-status-im_kontakt {
-  background-color: var(--status-contact-bg);
+.main-content .booking-venues-table .booking-status-pill select,
+.main-content .booking-venues-table .booking-status-pill button,
+.main-content .booking-venues-table .booking-status-pill select:hover,
+.main-content .booking-venues-table .booking-status-pill button:hover,
+.main-content .booking-venues-table .booking-status-pill button.is-open {
+  background-color: transparent;
+  color: inherit;
+  font-weight: inherit;
 }
 
-/* Projekte › Booking › Auswahl: Land · Region · Stadt in a very light grey
-   instead of the green of the Venues overview. */
-.booking-venues-table.booking-venues-selection {
-  --venue-geo-bg: #f7f7f7;
+/* The status word as text, the native dropdown stretched invisibly over
+   it: a <select> is as wide as its longest option ("Nicht angeschrieben"),
+   which left a gap before "für …" / "am …". Click still opens the menu. */
+.booking-status-label {
+  position: relative;
+  display: inline-block;
+  border-radius: var(--radius-sm);
 }
 
-:root[data-theme="dark"] .booking-venues-table.booking-venues-selection {
-  --venue-geo-bg: #262626;
+.main-content .booking-venues-table .booking-status-label select,
+.main-content .booking-venues-table .booking-status-label select:hover {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.booking-status-label:has(select:focus-visible) {
+  outline: 2px solid var(--color-line);
+  outline-offset: 2px;
+}
+
+/* Absage: neutral badge — the row is already grey, so a white fill. */
+.booking-status-pill-neutral {
+  color: var(--color-muted);
+  background-color: var(--color-bg);
 }
 
 /* Project overview › Zeitraum: "01.03.2027 – 30.04.2027" on one line. */
@@ -1291,15 +1345,18 @@
   max-width: 7.5rem;
 }
 
-/* Column groups in the Venues and Persona lists (Land … Stadt, Kontakt …
-   Tel, Branche … Bezeichnung, Land … Ort): thin grey vertical lines left
-   and right, white background. The detail row underneath has none. */
+/* Column groups in the Venues, Persona and Projekte › Booking lists (Land …
+   Stadt, Kontakt … Tel, Branche … Bezeichnung, Land … Ort): thin grey
+   vertical lines left and right, white background. The detail row
+   underneath has none. */
 .booking-venues-table .booking-venue-row .booking-group-start,
+.booking-venues-table .entry-list-table-row .booking-group-start,
 .booking-venues-table thead .booking-group-start {
   border-left: 1px solid var(--color-border-soft);
 }
 
 .booking-venues-table .booking-venue-row .booking-group-end,
+.booking-venues-table .entry-list-table-row .booking-group-end,
 .booking-venues-table thead .booking-group-end {
   border-right: 1px solid var(--color-border-soft);
 }

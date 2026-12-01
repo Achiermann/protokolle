@@ -27,6 +27,13 @@ export async function PATCH(request, { params }) {
       }
       updates.relevant = body.relevant;
     }
+    // Geschlecht of the contact (Mailout › Anrede): M / W / D, or null.
+    if ("contact_gender" in body) {
+      if (![null, "M", "W", "D"].includes(body.contact_gender)) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültiges Geschlecht");
+      }
+      updates.contact_gender = body.contact_gender;
+    }
     if ("country" in updates) {
       updates.country = updates.country?.toUpperCase() || null;
       if (!/^[A-Z]{2}$/.test(updates.country || "")) {

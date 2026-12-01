@@ -23,6 +23,7 @@ import "../../styles/todo-list.css";
 // Member names, the comment panel, toolbar and filters reuse entry-list styling.
 import "../../styles/entry-list.css";
 import "../../styles/filters.css";
+import DateInput from "./DateInput";
 
 // A comment counts as present only when it has visible text (an empty editor can
 // emit stray markup like <br>). This drives the "in Bearbeitung" bucket and the
@@ -513,21 +514,22 @@ export default function TodoList({ onOpenEntry }) {
 
           <div className="filter-field">
             <label htmlFor="todo-filter-date-from">Datum von</label>
-            <input
-              type="date"
+            <DateInput
               id="todo-filter-date-from"
               value={filterDateFrom}
-              onChange={(e) => setFilterDateFrom(e.target.value)}
+              onChange={setFilterDateFrom}
+              clearable
             />
           </div>
 
           <div className="filter-field">
             <label htmlFor="todo-filter-date-to">Datum bis</label>
-            <input
-              type="date"
+            <DateInput
               id="todo-filter-date-to"
               value={filterDateTo}
-              onChange={(e) => setFilterDateTo(e.target.value)}
+              onChange={setFilterDateTo}
+              min={filterDateFrom}
+              clearable
             />
           </div>
 

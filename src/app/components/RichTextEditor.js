@@ -8,6 +8,7 @@ import {
   buildZielTag,
 } from "../../lib/richText";
 import "../../styles/entry-list.css";
+import DateInput from "./DateInput";
 
 // Highlight colours. Each value is also a CSS class (see entry-list.css) that
 // styles both the toolbar swatch and the <mark> in saved content.
@@ -901,11 +902,11 @@ export default function RichTextEditor({
             >
               Geplant
             </label>
-            <input
-              type="date"
+            <DateInput
               id="todo-schedule-date"
               value={todoDate}
-              onChange={(e) => setTodoDate(e.target.value)}
+              onChange={setTodoDate}
+              clearable
             />
             <button
               type="submit"
@@ -939,12 +940,10 @@ export default function RichTextEditor({
               onChange={(e) => setZielTitle(e.target.value)}
               autoFocus
             />
-            <input
-              type="date"
+            <DateInput
               aria-label="Geplant"
               value={zielDate}
-              onChange={(e) => setZielDate(e.target.value)}
-              required
+              onChange={setZielDate}
             />
             <button
               type="submit"

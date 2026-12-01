@@ -40,10 +40,6 @@ const Settings = dynamic(() => import("./Settings"), {
   ssr: false,
   loading: viewLoading,
 });
-const ArchiveList = dynamic(() => import("./ArchiveList"), {
-  ssr: false,
-  loading: viewLoading,
-});
 const Changelog = dynamic(() => import("./Changelog"), {
   ssr: false,
   loading: viewLoading,
@@ -66,6 +62,11 @@ const BookingVenues = dynamic(() => import("./booking/BookingVenues"), {
 });
 
 const BookingPersonas = dynamic(() => import("./booking/BookingPersonas"), {
+  ssr: false,
+  loading: viewLoading,
+});
+
+const MailTemplates = dynamic(() => import("./booking/MailTemplates"), {
   ssr: false,
   loading: viewLoading,
 });
@@ -203,7 +204,7 @@ export default function ClientWrapper({
         )}
         {app === "p" && view === "changelog" && <Changelog />}
         {app === "p" && view === "archiv" && (
-          <ArchiveList focusEntryId={focusEntryId} />
+          <EntryList archived title="Archiv" focusEntryId={focusEntryId} />
         )}
 
         {app === "f" && view === "forderbereiche" && <Forderbereiche />}
@@ -212,7 +213,12 @@ export default function ClientWrapper({
         {/* Same layout for everyone; admins can click any value to edit it
             and also see the admin-only fields (pickers, checklists, …). */}
         {app === "b" && view === "projekte" && (
-          <BookingProjects key="current" mode={isAdmin ? "intern" : "public"} />
+          <BookingProjects
+            key="current"
+            mode={isAdmin ? "intern" : "public"}
+            onOpenMailout={() => handleViewChange("mailout")}
+            onOpenSettings={() => handleViewChange("members")}
+          />
         )}
         {/* Projects whose Zeitraum has ended (Sidebar › Projekte › Vergangen). */}
         {app === "b" && view === "vergangen" && (
@@ -224,8 +230,9 @@ export default function ClientWrapper({
         )}
         {app === "b" && view === "venues" && <BookingVenues />}
         {app === "b" && view === "personas" && <BookingPersonas />}
+        {app === "b" && view === "mailout" && <MailTemplates />}
 
-        {view === "members" && <Settings />}
+        {view === "members" && <Settings app={app} />}
       </main>
     </div>
   );

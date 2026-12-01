@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import DatePicker from "../DatePicker";
 
 // Click-to-edit value for the Intern sheet.
-//   text / number / date → single line: Enter saves
+//   date                 → opens the calendar (DatePicker); a day saves
+//   text / number        → single line: Enter saves
 //   multiline            → textarea that grows: ⌘/Ctrl+Enter saves
 // Blur saves too; Escape cancels. Nothing is sent when the value is unchanged.
 export default function EditableField({
@@ -19,18 +21,20 @@ export default function EditableField({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
   const inputRef = useRef(null);
+  // type "date": the shown value the calendar opens under.
+  const anchorRef = useRef(null);
   const asText = value === null || value === undefined ? "" : String(value);
 
   // *** FUNCTIONS/HANDLERS ***
+  const closeDate = useCallback(() => setEditing(false), []);
+
   useEffect(() => {
     const el = inputRef.current;
     if (!editing || !el) return;
     el.focus();
-    if (type !== "date") {
-      const end = el.value.length;
-      el.setSelectionRange?.(end, end);
-    }
-  }, [editing, type]);
+    const end = el.value.length;
+    el.setSelectionRange?.(end, end);
+  }, [editing]);
 
   // Auto-grow the textarea to its content.
   useEffect(() => {
@@ -61,6 +65,46 @@ export default function EditableField({
     }
   };
 
+  // Date: the value itself opens the calendar; picking a day saves.
+  if (type === "date") {
+    return (
+      <>
+        <span
+          ref={anchorRef}
+          role="button"
+          tabIndex={0}
+          className={`booking-editable ${asText ? "" : "booking-editable-empty"} ${editing ? "is-open" : ""}`}
+          title="Klicken zum Bearbeiten"
+          aria-label={label ? `${label} bearbeiten` : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={editing}
+          onClick={() => setEditing((open) => !open)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " " || e.key === "ArrowDown") {
+              e.preventDefault();
+              setEditing(true);
+            }
+          }}
+        >
+          {asText ? (children ?? asText) : placeholder}
+        </span>
+        {editing && (
+          <DatePicker
+            anchorRef={anchorRef}
+            value={asText || undefined}
+            label={label}
+            onSelect={async (iso) => {
+              setEditing(false);
+              anchorRef.current?.focus();
+              if (iso !== asText) await onSave(iso);
+            }}
+            onClose={closeDate}
+          />
+        )}
+      </>
+    );
+  }
+
   if (editing) {
     const common = {
       ref: inputRef,
@@ -72,17 +116,6 @@ export default function EditableField({
       onKeyDown: handleKeyDown,
     };
     if (multiline) return <textarea rows={1} {...common} />;
-    if (type === "date") {
-      // Saved on blur/Enter only — saving on change would fire mid-typing
-      // (e.g. year "0002") when the date is keyed in by hand.
-      return (
-        <input
-          type="date"
-          {...common}
-          onBlur={() => (draft ? commit() : setEditing(false))}
-        />
-      );
-    }
     return (
       <input
         type={type === "number" ? "number" : "text"}

@@ -2,6 +2,8 @@
 const nextConfig = {
   /* config options here */
   reactCompiler: true,
+  // Mailout: IMAP client + MIME builder run as plain Node modules (not bundled).
+  serverExternalPackages: ['imapflow', 'nodemailer', 'mailparser'],
   async headers() {
     return [
       {

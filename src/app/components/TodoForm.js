@@ -6,6 +6,7 @@ import { useTodosStore } from "../stores/useTodosStore";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
 import "../../styles/entry-form.css";
+import DateInput from "./DateInput";
 
 // Matches a member to a todo's stored assignee string, which is the member's
 // name (or the local part of their email) as it was when the todo was made.
@@ -184,12 +185,14 @@ export default function TodoForm({ onCancel, todo = null }) {
 
         <div className="entry-form-field">
           <label htmlFor="scheduled">Geplant</label>
-          <input
-            type="date"
+          <DateInput
             id="scheduled"
             name="scheduled"
             value={formData.scheduled}
-            onChange={handleChange}
+            onChange={(value) =>
+              handleChange({ target: { name: "scheduled", value } })
+            }
+            clearable
           />
         </div>
 

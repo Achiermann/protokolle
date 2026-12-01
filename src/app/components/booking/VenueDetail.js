@@ -108,6 +108,18 @@ export default function VenueDetail({ venue }) {
         <h3 className="booking-card-title">Kontakt</h3>
         <dl className="booking-facts">
           {field("Name", "contact_name")}
+          {/* For the automatic Anrede in Mailout (Liebe / Lieber …). */}
+          {select(
+            "Geschlecht",
+            venue.contact_gender || "",
+            (next) => update({ contact_gender: next || null }),
+            [
+              ["", "–"],
+              ["M", "M"],
+              ["W", "W"],
+              ["D", "D"],
+            ],
+          )}
           {field("E-Mail", "contact_email")}
           {field("Telefon", "phone")}
           {field("Kontaktformular", "contact_url")}

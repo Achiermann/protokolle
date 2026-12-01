@@ -26,6 +26,7 @@ import {
   Trash,
   Plus,
   Archive,
+  ArchiveRestore,
 } from "lucide-react";
 import EntryForm from "./EntryForm";
 import TodoForm from "./TodoForm";
@@ -33,6 +34,7 @@ import RichTextEditor from "./RichTextEditor";
 import { sanitizeHtml, decorateTodos } from "../../lib/richText";
 import "../../styles/entry-list.css";
 import "../../styles/filters.css";
+import DateInput from "./DateInput";
 
 // Builds a lowercased plain-text blob of an entry's searchable fields
 // (title, topic, notes, creator). HTML in the notes is stripped to text so
@@ -76,6 +78,10 @@ export default function EntryList({
   contentFilter,
   title = "Alle Traktanden",
   focusEntryId = null,
+  // Archiv mode: same table, filters and detail panel as Alle Traktanden,
+  // but lists archived entries and offers Wiederherstellen instead of
+  // Archivieren.
+  archived = false,
 }) {
   // *** VARIABLES ***
   const entries = useEntriesStore((state) => state.entries);
@@ -239,6 +245,16 @@ export default function EntryList({
     }
   };
 
+  const handleRestore = async (id) => {
+    try {
+      await updateEntry(id, { archived: false });
+      if (selectedId === id) setSelectedId(null);
+      toast.success("Traktandum wiederhergestellt");
+    } catch (error) {
+      toast.error("Wiederherstellen fehlgeschlagen");
+    }
+  };
+
   const isInPosteingang = (entry) => {
     return entry.in_posteingang || entry.topic === "posteingang";
   };
@@ -294,7 +310,9 @@ export default function EntryList({
   const filteredAndSortedEntries = useMemo(() => {
     let result = [...entries];
 
-    if (contentFilter === "with") {
+    if (archived) {
+      result = result.filter((entry) => entry.archived);
+    } else if (contentFilter === "with") {
       result = result.filter((entry) => entry.content && !entry.archived);
     } else if (contentFilter === "without") {
       result = result.filter((entry) => !entry.content);
@@ -333,6 +351,7 @@ export default function EntryList({
     return result;
   }, [
     entries,
+    archived,
     contentFilter,
     filterSearch,
     filterDateFrom,
@@ -637,21 +656,22 @@ export default function EntryList({
 
             <div className="filter-field">
               <label htmlFor="filter-date-from">Datum von</label>
-              <input
-                type="date"
+              <DateInput
                 id="filter-date-from"
                 value={filterDateFrom}
-                onChange={(e) => setFilterDateFrom(e.target.value)}
+                onChange={setFilterDateFrom}
+                clearable
               />
             </div>
 
             <div className="filter-field">
               <label htmlFor="filter-date-to">Datum bis</label>
-              <input
-                type="date"
+              <DateInput
                 id="filter-date-to"
                 value={filterDateTo}
-                onChange={(e) => setFilterDateTo(e.target.value)}
+                onChange={setFilterDateTo}
+                min={filterDateFrom}
+                clearable
               />
             </div>
 
@@ -672,6 +692,16 @@ export default function EntryList({
 
       {!loading &&
         filteredAndSortedEntries.length === 0 &&
+        archived &&
+        !entries.some((entry) => entry.archived) && (
+          <div className="entry-list-empty">
+            <p>Keine archivierten Traktanden.</p>
+          </div>
+        )}
+
+      {!loading &&
+        filteredAndSortedEntries.length === 0 &&
+        !archived &&
         entries.length === 0 && (
           <div className="entry-list-empty">
             <p>Noch keine Traktanden. Erstelle dein erstes Traktandum.</p>
@@ -680,7 +710,9 @@ export default function EntryList({
 
       {!loading &&
         filteredAndSortedEntries.length === 0 &&
-        entries.length > 0 && (
+        (archived
+          ? entries.some((entry) => entry.archived)
+          : entries.length > 0) && (
           <div className="entry-list-empty">
             <p>Keine Traktanden entsprechen deinen Filtern.</p>
           </div>
@@ -839,10 +871,15 @@ export default function EntryList({
                           className="secondary"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleArchive(entry.id);
+                            if (archived) handleRestore(entry.id);
+                            else handleArchive(entry.id);
                           }}
                         >
-                          <Archive size={16} />
+                          {archived ? (
+                            <ArchiveRestore size={16} />
+                          ) : (
+                            <Archive size={16} />
+                          )}
                         </button>
                         <button
                           className="secondary"

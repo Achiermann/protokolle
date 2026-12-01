@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import toast from "react-hot-toast";
 import "../../styles/entry-form.css";
+import DateInput from "./DateInput";
 
 export default function EntryForm({ onCancel, entry }) {
   // *** VARIABLES ***
@@ -195,12 +196,14 @@ export default function EntryForm({ onCancel, entry }) {
 
         <div className="entry-form-field">
           <label htmlFor="scheduled">Geplant</label>
-          <input
-            type="date"
+          <DateInput
             id="scheduled"
             name="scheduled"
             value={formData.scheduled}
-            onChange={handleChange}
+            onChange={(value) =>
+              handleChange({ target: { name: "scheduled", value } })
+            }
+            clearable
           />
         </div>
 

@@ -22,6 +22,7 @@ import { getRectScale, getViewportCssWidth } from "../../lib/appZoom";
 import "../../styles/timeline.css";
 // Member/topic colour chips and the shared popup styling.
 import "../../styles/entry-list.css";
+import DateInput from "./DateInput";
 
 // The range (this month → +X months) always fills the frame's width exactly,
 // so the strip never scrolls; the past isn't drawn at all and lives in the
@@ -886,12 +887,10 @@ export default function Timeline({ onOpenEntry }) {
               onChange={(e) => setZielTitle(e.target.value)}
               autoFocus
             />
-            <input
-              type="date"
+            <DateInput
               aria-label="Geplant"
               value={zielDate}
-              onChange={(e) => setZielDate(e.target.value)}
-              required
+              onChange={setZielDate}
             />
             <button
               type="submit"
@@ -937,13 +936,11 @@ export default function Timeline({ onOpenEntry }) {
                 </option>
               ))}
             </select>
-            <input
-              type="date"
+            <DateInput
               aria-label="Start"
               title="Start"
               value={projectStart}
-              onChange={(e) => {
-                const value = e.target.value;
+              onChange={(value) => {
                 setProjectStart(value);
                 // Keep the span valid: an end before the new start follows it.
                 if (value && projectEnd && projectEnd < value) {
@@ -952,14 +949,12 @@ export default function Timeline({ onOpenEntry }) {
               }}
               required
             />
-            <input
-              type="date"
+            <DateInput
               aria-label="Ende"
               title="Ende"
               value={projectEnd}
-              min={projectStart || undefined}
-              onChange={(e) => setProjectEnd(e.target.value)}
-              required
+              min={projectStart}
+              onChange={setProjectEnd}
             />
             <button
               type="submit"
@@ -1141,16 +1136,15 @@ export default function Timeline({ onOpenEntry }) {
             }
             autoFocus
           />
-          <input
-            type="date"
+          <DateInput
+            aria-label="Geplant"
             value={editingZiel.scheduled}
-            onChange={(e) =>
+            onChange={(value) =>
               setEditingZiel((prev) => ({
                 ...prev,
-                scheduled: e.target.value,
+                scheduled: value,
               }))
             }
-            required
           />
           <div className="timeline-ziel-popover-actions">
             <button
@@ -1198,36 +1192,30 @@ export default function Timeline({ onOpenEntry }) {
             }
             autoFocus
           />
-          <input
-            type="date"
+          <DateInput
             aria-label="Start"
             title="Start"
             value={editingProject.start_date}
-            onChange={(e) =>
+            onChange={(value) =>
               setEditingProject((prev) => ({
                 ...prev,
-                start_date: e.target.value,
+                start_date: value,
                 end_date:
-                  e.target.value && prev.end_date < e.target.value
-                    ? e.target.value
-                    : prev.end_date,
+                  value && prev.end_date < value ? value : prev.end_date,
               }))
             }
-            required
           />
-          <input
-            type="date"
+          <DateInput
             aria-label="Ende"
             title="Ende"
             value={editingProject.end_date}
-            min={editingProject.start_date || undefined}
-            onChange={(e) =>
+            min={editingProject.start_date}
+            onChange={(value) =>
               setEditingProject((prev) => ({
                 ...prev,
-                end_date: e.target.value,
+                end_date: value,
               }))
             }
-            required
           />
           <div className="timeline-ziel-popover-actions">
             <button

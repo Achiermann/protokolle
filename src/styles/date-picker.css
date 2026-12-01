@@ -1,0 +1,142 @@
+/* *** DATE PICKER: month calendar popover (DatePicker.js) and the field
+   that opens it (DateInput.js) *** */
+
+/* Zeitraum tint: lighter than the blue marker. */
+:root {
+  --date-range-bg: #f2f7fe;
+}
+
+:root[data-theme="dark"] {
+  --date-range-bg: #1d2531;
+}
+
+/* The read-only field reads as a normal input; pointer = it opens. */
+input.date-input {
+  cursor: pointer;
+  caret-color: transparent;
+}
+
+input.date-input.is-open {
+  outline: 2px solid var(--color-line);
+  outline-offset: 1px;
+}
+
+/* DatePicker: month calendar in a popover (rendered into <body>). */
+.date-picker {
+  position: fixed;
+  z-index: 1000;
+  width: 20rem;
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+  font-size: 0.9375rem;
+}
+
+:root[data-theme="dark"] .date-picker {
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
+}
+
+.date-picker-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+
+.date-picker-month {
+  font-weight: 600;
+}
+
+.date-picker button.date-picker-nav {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  background: transparent;
+}
+
+.date-picker button.date-picker-nav:hover {
+  background-color: var(--btn-bg);
+}
+
+.date-picker-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.date-picker-weekday {
+  padding-bottom: var(--space-2);
+  color: var(--color-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  text-align: center;
+}
+
+.date-picker button.date-picker-day {
+  height: 2.5rem;
+  padding: 0;
+  background: transparent;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-picker button.date-picker-day:hover {
+  background-color: var(--btn-bg);
+}
+
+.date-picker button.date-picker-day.is-outside {
+  color: var(--color-faint);
+}
+
+/* The project's Zeitraum. */
+.date-picker button.date-picker-day.is-in-range {
+  background-color: var(--date-range-bg);
+}
+
+.date-picker button.date-picker-day.is-in-range:hover {
+  background-color: var(--btn-bg-hover);
+}
+
+.date-picker button.date-picker-day.is-today {
+  box-shadow: inset 0 0 0 1.5px var(--color-line);
+  font-weight: 600;
+}
+
+.date-picker button.date-picker-day.is-selected,
+.date-picker button.date-picker-day.is-selected:hover {
+  background-color: var(--color-line);
+  color: var(--color-on-strong);
+  font-weight: 600;
+}
+
+.date-picker-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-soft);
+}
+
+.date-picker button.date-picker-link {
+  padding: var(--space-1) var(--space-2);
+  background: transparent;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+
+.date-picker button.date-picker-link:hover {
+  background-color: var(--btn-bg);
+  color: var(--color-text);
+}
+
+.date-picker-foot-end {
+  display: flex;
+  gap: var(--space-1);
+}

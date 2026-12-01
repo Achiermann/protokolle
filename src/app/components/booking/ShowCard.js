@@ -7,7 +7,12 @@ import EditableField from "./EditableField";
 import { MultilineView, SECTIONS } from "./InternSheet";
 import { SectionBody } from "./Tourplan";
 import { ScheduleField } from "./ScheduleEditor";
-import { buildShowSections, oneLine, showVenue } from "./bookingFormat";
+import {
+  buildShowSections,
+  oneLine,
+  showTitle,
+  showVenue,
+} from "./bookingFormat";
 
 // Projekte › Shows: the info card that unfolds under a show's row. The same
 // data as the Tourplan sheet (same store, same rows in the database, so both
@@ -144,6 +149,9 @@ export default function ShowCard({ show, venue, editable, onOpenTourplan }) {
 
   return (
     <div className="booking-sheet booking-show-card">
+      <h2 className="booking-show-card-name">
+        {showTitle(show, venue) || "Show"}
+      </h2>
       <div className="booking-show-card-grid">
         <section className="booking-show-card-section">
           <h3 className="booking-card-title">Show</h3>

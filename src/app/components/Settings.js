@@ -11,6 +11,7 @@ import { workspaceUrl } from "@/lib/returnTo";
 import MembersList from "./MembersList";
 import TopicsList from "./TopicsList";
 import CalendarFeed from "./CalendarFeed";
+import MailAccount from "./booking/MailAccount";
 import "../../styles/settings.css";
 
 const THEMES = [
@@ -19,7 +20,8 @@ const THEMES = [
   { value: "system", label: "System" },
 ];
 
-export default function Settings() {
+// app: the app the settings were opened from (p / f / b).
+export default function Settings({ app }) {
   // *** VARIABLES ***
   const user = useAuthStore((state) => state.user);
   const role = useAuthStore((state) => state.role);
@@ -188,6 +190,9 @@ export default function Settings() {
 
       {workspace && <CalendarFeed key={`${workspace.id}-shows`} kind="shows" />}
       {workspace && <CalendarFeed key={`${workspace.id}-todos`} kind="todos" />}
+
+      {/* Booking › Mailout sends from this mailbox (admins only). */}
+      {app === "b" && isAdminRole(role) && <MailAccount />}
 
       {isAdminRole(role) && <MembersList />}
 

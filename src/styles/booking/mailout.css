@@ -1,0 +1,216 @@
+/* Booking › Mailout: Mail-Vorlagen (Sidebar › Mailout), Mail-Konto and the
+   Neues Mailout panel under Booking › Auswahl. */
+
+.mailout-template,
+.mailout-panel {
+  max-width: 52rem;
+}
+
+.mailout-editor-label {
+  display: block;
+  margin: var(--space-4) 0 var(--space-2);
+  font-weight: 500;
+}
+
+.mailout-editor-name {
+  max-width: 24rem;
+}
+
+.mailout-editor {
+  display: flex;
+  flex-direction: column;
+}
+
+.mailout-editor-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+
+.mailout-editor-toolbar button,
+.mailout-open button,
+.mailout-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.mailout-editor-toolbar > button {
+  padding: var(--space-2);
+}
+
+.mailout-editor-file {
+  display: none;
+}
+
+.mailout-field-picker {
+  position: relative;
+}
+
+.mailout-field-menu {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 12rem;
+  padding: var(--space-1);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+}
+
+.mailout-field-menu button {
+  justify-content: flex-start;
+  background-color: transparent;
+  text-align: left;
+}
+
+.mailout-field-menu button:hover {
+  background-color: var(--btn-bg);
+}
+
+.mailout-editor-body {
+  min-height: 16rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.mailout-editor-body img,
+.mailout-preview-body img {
+  max-width: 100%;
+  height: auto;
+}
+
+.mailout-editor-body p,
+.mailout-preview-body p {
+  margin: 0 0 var(--space-2);
+}
+
+/* A placeholder in the text: filled per venue when the drafts are made. */
+.mail-field {
+  display: inline-block;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--marker-blue);
+  font-size: 0.875em;
+  font-weight: 500;
+  white-space: nowrap;
+  user-select: all;
+}
+
+.mailout-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.mailout-account-status p {
+  margin: 0;
+}
+
+.mailout-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3) var(--space-4);
+}
+
+@media (max-width: 640px) {
+  .mailout-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mailout-hint {
+  margin: var(--space-3) 0 0;
+  font-size: 0.8125rem;
+}
+
+.mailout-warning {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--marker-yellow);
+}
+
+.mailout-warning button {
+  margin-left: var(--space-2);
+}
+
+/* Booking › Auswahl */
+.mailout-open {
+  margin-top: var(--space-4);
+}
+
+.mailout-panel {
+  margin-top: var(--space-4);
+}
+
+.mailout-panel-template {
+  max-width: 24rem;
+  margin: var(--space-4) 0;
+}
+
+.mailout-preview {
+  margin-top: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-sm);
+}
+
+.mailout-preview > p {
+  margin: 0 0 var(--space-2);
+}
+
+.mailout-preview-body {
+  margin-top: var(--space-3);
+  line-height: 1.5;
+}
+
+/* Mailout: the chosen Vorlage stays white (no dark fill), marked by a dark
+   border and bold text. */
+.mailout .booking-project-pill.active,
+.mailout-preview-venues .booking-project-pill.active {
+  background-color: var(--color-bg);
+  border-color: var(--color-line);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+/* Venues of the Mailout, clicked through for the preview. */
+.mailout-preview-venues {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.mailout-preview-note {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background-color: var(--marker-yellow);
+}
+
+/* Booking › Auswahl › Info: Letzte Antwort (read from the mailbox). */
+.mailout-reply-meta {
+  margin: 0 0 var(--space-2);
+  font-size: 0.8125rem;
+}
+
+.mailout-reply-text {
+  white-space: pre-wrap;
+}
+
+.mailout-preview-hint {
+  margin: var(--space-2) 0 0;
+  font-size: 0.8125rem;
+}
+
+.mailout-preview-hint button {
+  margin-left: var(--space-2);
+}
