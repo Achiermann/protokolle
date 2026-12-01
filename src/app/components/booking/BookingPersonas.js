@@ -67,12 +67,30 @@ const websiteLabel = (url) =>
 
 const COLUMNS = [
   { key: "name", label: "Name", value: (p) => p.name },
-  { key: "agency", label: "Agentur / Act", value: (p) => p.agency },
-  { key: "industry", label: "Branche", value: (p) => p.industry },
-  { key: "function", label: "Funktion", value: (p) => p.function },
+  // grey: Branche · Agentur · Funktion · Bezeichnung and Land · Stadtgebiet ·
+  // Ort each read as one very light grey block.
+  {
+    key: "industry",
+    label: "Branche",
+    grey: true,
+    value: (p) => p.industry,
+  },
+  {
+    key: "agency",
+    label: "Agentur / Act",
+    grey: true,
+    value: (p) => p.agency,
+  },
+  {
+    key: "function",
+    label: "Funktion",
+    grey: true,
+    value: (p) => p.function,
+  },
   {
     key: "job_title",
     label: "Bezeichnung",
+    grey: true,
     value: (p) => p.job_title,
   },
   { key: "relation", label: "Bezug", value: (p) => p.relation },
@@ -86,10 +104,16 @@ const COLUMNS = [
   {
     key: "country",
     label: "Land",
+    grey: true,
     value: (p) => p.country,
   },
-  { key: "district", label: "Stadtgebiet", value: (p) => p.district },
-  { key: "city", label: "Ort", value: (p) => p.city },
+  {
+    key: "district",
+    label: "Stadtgebiet",
+    grey: true,
+    value: (p) => p.district,
+  },
+  { key: "city", label: "Ort", grey: true, value: (p) => p.city },
   // Tel / Mail / Web: just an icon in the list (the value on hover and in
   // the card); each sorts "has one" first.
   {
@@ -463,7 +487,7 @@ export default function BookingPersonas() {
                 {COLUMNS.map((c) => (
                   <th
                     key={c.key}
-                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}${c.icon ? " booking-persona-icon-col" : ""}`}
+                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}${c.icon ? " booking-persona-icon-col" : ""}${c.grey ? " booking-venue-geo" : ""}`}
                     title={c.title}
                     aria-sort={
                       sortBy === c.key
@@ -502,7 +526,7 @@ export default function BookingPersonas() {
                     {COLUMNS.map((c) => (
                       <td
                         key={c.key}
-                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}${c.icon ? " booking-persona-icon-col" : ""}`}
+                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}${c.icon ? " booking-persona-icon-col" : ""}${c.grey ? " booking-venue-geo" : ""}`}
                         // Cut-off or abbreviated text: the full value on hover.
                         title={
                           c.key === "country"
