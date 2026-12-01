@@ -54,6 +54,12 @@ export const PERSONA_TEXT_FIELDS = [
   "email",
   "phone",
   "notes",
+  "contact_person",
+  "relation",
+  "industry",
+  "job_title",
+  "region",
+  "district",
 ];
 
 // booking_venues.kind: a club (Venue) or a festival — shown as separate

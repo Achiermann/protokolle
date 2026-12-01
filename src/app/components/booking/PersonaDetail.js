@@ -106,7 +106,8 @@ export default function PersonaDetail({ persona, onDeleted }) {
         <dl className="booking-facts">
           {field("E-Mail", "email", { link: (v) => `mailto:${v}` })}
           {field("Telefon", "phone", {
-            link: (v) => `tel:${v.replace(/\s+/g, "")}`,
+            multiline: true,
+            link: (v) => `tel:${v.split("\n")[0].replace(/[^+0-9]/g, "")}`,
           })}
           {field("Website", "website", { link: (v) => v })}
         </dl>
@@ -115,8 +116,10 @@ export default function PersonaDetail({ persona, onDeleted }) {
       <section>
         <h3 className="booking-card-title">Arbeit</h3>
         <dl className="booking-facts">
-          {field("Agentur", "agency")}
+          {field("Agentur / Act", "agency")}
+          {field("Branche", "industry")}
           {field("Funktion", "function")}
+          {field("Genaue Bezeichnung", "job_title")}
         </dl>
       </section>
 
@@ -127,13 +130,17 @@ export default function PersonaDetail({ persona, onDeleted }) {
             onSave: handleCountry,
             display: (v) => v && `${personaCountryName(v)} (${v})`,
           })}
-          {field("Stadt", "city")}
+          {field("Kanton / Bundesland", "region")}
+          {field("Stadtgebiet", "district")}
+          {field("Ort", "city")}
         </dl>
       </section>
 
       <section>
         <h3 className="booking-card-title">Infos</h3>
         <dl className="booking-facts">
+          {field("Bezug", "relation")}
+          {field("Bezugskontakt", "contact_person")}
           {field("Notizen", "notes", { multiline: true })}
           <div className="booking-fact">
             <dt>Listen</dt>

@@ -30,6 +30,12 @@ const SEARCH_FIELDS = [
   "email",
   "phone",
   "notes",
+  "contact_person",
+  "relation",
+  "industry",
+  "job_title",
+  "region",
+  "district",
 ];
 const searchCache = new WeakMap();
 const searchText = (p) => {
@@ -51,19 +57,40 @@ const websiteLabel = (url) =>
 
 const COLUMNS = [
   { key: "name", label: "Name", value: (p) => p.name },
-  { key: "agency", label: "Agentur", value: (p) => p.agency },
+  { key: "agency", label: "Agentur / Act", value: (p) => p.agency },
   { key: "function", label: "Funktion", value: (p) => p.function },
+  {
+    key: "job_title",
+    label: "Genaue Bezeichnung",
+    value: (p) => p.job_title,
+  },
+  { key: "industry", label: "Branche", value: (p) => p.industry },
+  { key: "relation", label: "Bezug", value: (p) => p.relation },
+  {
+    key: "contact_person",
+    label: "Bezugskontakt",
+    value: (p) => p.contact_person,
+  },
   {
     key: "country",
     label: "Land",
     value: (p) => personaCountryName(p.country),
   },
+  { key: "district", label: "Stadtgebiet", value: (p) => p.district },
+  { key: "city", label: "Ort", value: (p) => p.city },
+  { key: "phone", label: "Telefon", value: (p) => p.phone },
   {
     key: "website",
     label: "Website",
     value: (p) => p.website && websiteLabel(p.website),
   },
   { key: "email", label: "E-Mail", value: (p) => p.email },
+];
+
+// Dropdown filters next to Land / Liste: one per field, options from the data.
+const FIELD_FILTERS = [
+  { key: "relation", all: "Jeder Bezug" },
+  { key: "contact_person", all: "Alle Bezugskontakte" },
 ];
 
 export default function BookingPersonas() {
@@ -79,6 +106,8 @@ export default function BookingPersonas() {
   const [search, setSearch] = useState("");
   const [country, setCountry] = useState(ALL);
   const [source, setSource] = useState(ALL);
+  // { relation: "Privat", contact_person: "Beda" } — ALL when unset.
+  const [fieldFilters, setFieldFilters] = useState({});
   const [sortBy, setSortBy] = useState("name");
   const [sortDir, setSortDir] = useState("asc");
   const [openId, setOpenId] = useState(null);
@@ -104,6 +133,18 @@ export default function BookingPersonas() {
       ),
     [personas],
   );
+  const fieldOptions = useMemo(
+    () =>
+      Object.fromEntries(
+        FIELD_FILTERS.map((f) => [
+          f.key,
+          [...new Set(personas.map((p) => p[f.key]).filter(Boolean))].sort(
+            (a, b) => a.localeCompare(b, "de-CH"),
+          ),
+        ]),
+      ),
+    [personas],
+  );
 
   // Filter, then sort; empty cells always last.
   const visible = useMemo(() => {
@@ -113,6 +154,11 @@ export default function BookingPersonas() {
       (p) =>
         (country === ALL || p.country === country) &&
         (source === ALL || (p.sources || []).includes(source)) &&
+        FIELD_FILTERS.every(
+          (f) =>
+            (fieldFilters[f.key] ?? ALL) === ALL ||
+            p[f.key] === fieldFilters[f.key],
+        ) &&
         (words.length === 0 || words.every((w) => searchText(p).includes(w))),
     );
     const keyed = list.map((p) => {
@@ -131,7 +177,16 @@ export default function BookingPersonas() {
     const pinned = sorted.findIndex((p) => p.id === pinnedId);
     if (pinned > 0) sorted.unshift(...sorted.splice(pinned, 1));
     return sorted;
-  }, [personas, country, source, search, sortBy, sortDir, pinnedId]);
+  }, [
+    personas,
+    country,
+    source,
+    fieldFilters,
+    search,
+    sortBy,
+    sortDir,
+    pinnedId,
+  ]);
 
   // *** FUNCTIONS/HANDLERS ***
   useEffect(() => {
@@ -170,6 +225,7 @@ export default function BookingPersonas() {
       setSearch("");
       setCountry(ALL);
       setSource(ALL);
+      setFieldFilters({});
       setLimit(BATCH);
       setPinnedId(item.id);
       setOpenId(item.id);
@@ -204,6 +260,17 @@ export default function BookingPersonas() {
           p.email && (
             <a className="booking-link" href={`mailto:${p.email}`}>
               {p.email}
+            </a>
+          )
+        );
+      case "phone":
+        return (
+          p.phone && (
+            <a
+              className="booking-link booking-pre"
+              href={`tel:${p.phone.split("\n")[0].replace(/[^+0-9]/g, "")}`}
+            >
+              {p.phone}
             </a>
           )
         );
@@ -289,6 +356,30 @@ export default function BookingPersonas() {
                 </option>
               ))}
             </select>
+            {FIELD_FILTERS.map((f) =>
+              fieldOptions[f.key].length > 0 ? (
+                <select
+                  key={f.key}
+                  className="booking-personas-filter"
+                  value={fieldFilters[f.key] ?? ALL}
+                  aria-label={COLUMNS.find((c) => c.key === f.key).label}
+                  onChange={(e) => {
+                    setFieldFilters({
+                      ...fieldFilters,
+                      [f.key]: e.target.value,
+                    });
+                    resetPaging();
+                  }}
+                >
+                  <option value={ALL}>{f.all}</option>
+                  {fieldOptions[f.key].map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              ) : null,
+            )}
             <span className="booking-muted booking-personas-count">
               {visible.length.toLocaleString("de-CH")} Personen
             </span>
