@@ -94,6 +94,9 @@ export default function Sidebar({
   // Booking: while Projekte (or Vergangen) is open, "Vergangen" — projects
   // whose Zeitraum has ended — shows right underneath.
   const pastVisible = activeView === "projekte" || activeView === "vergangen";
+  // Protokolle: same pattern under ToDo — "Workspace" (this workspace's list)
+  // and "Meine ToDos" (your own, across all your workspaces).
+  const todoSubVisible = activeView === "todo" || activeView === "todo-mine";
 
   return (
     <>
@@ -152,14 +155,32 @@ export default function Sidebar({
               )}
             </button>
 
+            {/* No highlight of its own: once open, the active sub-entry
+                (Workspace / Meine ToDos) marks where you are. */}
             <button
-              className={`sidebar-button ${activeView === "todo" ? "active" : ""}`}
+              className="sidebar-button"
               onClick={() => handleViewChange("todo")}
             >
               <ListTodo size={20} />
               ToDo
               <span className="sidebar-button-todo-count">{todoCount}</span>
             </button>
+            {todoSubVisible && (
+              <>
+                <button
+                  className={`sidebar-button sidebar-subbutton ${activeView === "todo" ? "active" : ""}`}
+                  onClick={() => handleViewChange("todo")}
+                >
+                  Workspace
+                </button>
+                <button
+                  className={`sidebar-button sidebar-subbutton ${activeView === "todo-mine" ? "active" : ""}`}
+                  onClick={() => handleViewChange("todo-mine")}
+                >
+                  Meine ToDos
+                </button>
+              </>
+            )}
           </nav>
         )}
 

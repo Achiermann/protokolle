@@ -28,6 +28,10 @@ const TodoList = dynamic(() => import("./TodoList"), {
   ssr: false,
   loading: viewLoading,
 });
+const MyTodoList = dynamic(() => import("./MyTodoList"), {
+  ssr: false,
+  loading: viewLoading,
+});
 const Timeline = dynamic(() => import("./Timeline"), {
   ssr: false,
   loading: viewLoading,
@@ -193,6 +197,7 @@ export default function ClientWrapper({
         {app === "p" && view === "todo" && (
           <TodoList onOpenEntry={handleOpenEntry} />
         )}
+        {app === "p" && view === "todo-mine" && <MyTodoList />}
         {app === "p" && view === "timeline" && (
           <Timeline onOpenEntry={handleOpenEntry} />
         )}
