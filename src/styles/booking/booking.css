@@ -1263,10 +1263,23 @@
   max-width: 5rem;
 }
 
-/* Funktion · Bezeichnung · Bezug close together. */
-.booking-persona-col-function .booking-persona-cell,
+/* Funktion a little wider; Bezeichnung · Bezug close together. */
+.booking-persona-col-function .booking-persona-cell {
+  max-width: 9rem;
+}
+
 .booking-persona-col-job_title .booking-persona-cell {
   max-width: 7.5rem;
+}
+
+/* Column groups (Branche … Bezeichnung, Land … Ort): thin grey vertical
+   lines left and right, white background. */
+.booking-personas-table .booking-persona-group-start {
+  border-left: 1px solid var(--color-border-soft);
+}
+
+.booking-personas-table .booking-persona-group-end {
+  border-right: 1px solid var(--color-border-soft);
 }
 
 /* Tighter horizontal padding than the Venues table. */
