@@ -2,7 +2,15 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { ArrowDown, ArrowUp, Phone, Plus, Search } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Globe,
+  Mail,
+  Phone,
+  Plus,
+  Search,
+} from "lucide-react";
 import { usePersonasStore } from "../../stores/usePersonasStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import PersonaDetail, { personaCountryName } from "./PersonaDetail";
@@ -60,13 +68,13 @@ const websiteLabel = (url) =>
 const COLUMNS = [
   { key: "name", label: "Name", value: (p) => p.name },
   { key: "agency", label: "Agentur / Act", value: (p) => p.agency },
+  { key: "industry", label: "Branche", value: (p) => p.industry },
   { key: "function", label: "Funktion", value: (p) => p.function },
   {
     key: "job_title",
     label: "Bezeichnung",
     value: (p) => p.job_title,
   },
-  { key: "industry", label: "Branche", value: (p) => p.industry },
   { key: "relation", label: "Bezug", value: (p) => p.relation },
   // BK = Bezugskontakt (who in the band knows the person).
   {
@@ -82,20 +90,29 @@ const COLUMNS = [
   },
   { key: "district", label: "Stadtgebiet", value: (p) => p.district },
   { key: "city", label: "Ort", value: (p) => p.city },
-  // Just an icon in the list (number on hover and in the card); sorts
-  // "has a number" first.
+  // Tel / Mail / Web: just an icon in the list (the value on hover and in
+  // the card); each sorts "has one" first.
   {
     key: "phone",
     label: "Tel",
     title: "Telefon",
+    icon: true,
     value: (p) => (p.phone ? "0" : "1"),
   },
   {
-    key: "website",
-    label: "Website",
-    value: (p) => p.website && websiteLabel(p.website),
+    key: "email",
+    label: "Mail",
+    title: "E-Mail",
+    icon: true,
+    value: (p) => (p.email ? "0" : "1"),
   },
-  { key: "email", label: "E-Mail", value: (p) => p.email },
+  {
+    key: "website",
+    label: "Web",
+    title: "Website",
+    icon: true,
+    value: (p) => (p.website ? "0" : "1"),
+  },
 ];
 
 // Dropdown filters next to Land / Liste: one per field, options from the data.
@@ -265,20 +282,25 @@ export default function BookingPersonas() {
         return (
           p.website && (
             <a
-              className="booking-link"
+              className="booking-presence"
               href={p.website}
               target="_blank"
               rel="noreferrer"
+              aria-label={`Website: ${websiteLabel(p.website)}`}
             >
-              {websiteLabel(p.website)}
+              <Globe size={15} strokeWidth={1.5} />
             </a>
           )
         );
       case "email":
         return (
           p.email && (
-            <a className="booking-link" href={`mailto:${p.email}`}>
-              {p.email}
+            <a
+              className="booking-presence"
+              href={`mailto:${p.email}`}
+              aria-label={`Mail an ${p.email}`}
+            >
+              <Mail size={15} strokeWidth={1.5} />
             </a>
           )
         );
@@ -441,7 +463,7 @@ export default function BookingPersonas() {
                 {COLUMNS.map((c) => (
                   <th
                     key={c.key}
-                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}`}
+                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}${c.icon ? " booking-persona-icon-col" : ""}`}
                     title={c.title}
                     aria-sort={
                       sortBy === c.key
@@ -480,7 +502,7 @@ export default function BookingPersonas() {
                     {COLUMNS.map((c) => (
                       <td
                         key={c.key}
-                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}`}
+                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}${c.icon ? " booking-persona-icon-col" : ""}`}
                         // Cut-off or abbreviated text: the full value on hover.
                         title={
                           c.key === "country"

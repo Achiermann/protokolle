@@ -1259,9 +1259,9 @@
   max-width: 9rem;
 }
 
-/* Branche: about "Kunst/Kultur"; "Musik, Business" ends in "…". */
+/* Branche: about as wide as its header; "Kunst/Kultur" ends in "…". */
 .booking-persona-col-industry .booking-persona-cell {
-  max-width: 6.5rem;
+  max-width: 5rem;
 }
 
 .booking-persona-col-job_title .booking-persona-cell {
@@ -1302,13 +1302,13 @@
   gap: var(--space-2);
 }
 
-/* Tel: icon only, centred, as narrow as its header. */
-.entry-list-table.booking-personas-table .booking-persona-col-phone {
+/* Tel / Mail / Web: icon only, centred, as narrow as its header. */
+.entry-list-table.booking-personas-table .booking-persona-icon-col {
   text-align: center;
   padding-left: var(--space-2);
   padding-right: var(--space-2);
 }
 
-.booking-personas-table .booking-persona-col-phone .booking-sort-head {
+.booking-personas-table .booking-persona-icon-col .booking-sort-head {
   justify-content: center;
 }
