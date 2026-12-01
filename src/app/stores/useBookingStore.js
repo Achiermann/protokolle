@@ -86,7 +86,7 @@ export const useBookingStore = create((set, get) => ({
     patchRow(set, get, "venues", "venues", id, updates),
 
   // extra: { kind, start_date, end_date } — the timeline creates Tour /
-  // Konzertphase projects with their period.
+  // Konzertphase / Show projects with their period.
   createProject: async (name, extra = {}) => {
     const data = await request("/api/booking/projects", "POST", {
       name,

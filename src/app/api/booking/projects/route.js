@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 
-const KINDS = ["tour", "konzertphase", "other"];
+const KINDS = ["tour", "konzertphase", "show", "other"];
 
 // POST /api/booking/projects — { name, kind?, start_date?, end_date? }
 // (admins only, via RLS). kind defaults to "tour". The timeline creates
-// Tour/Konzertphase projects here, with their period.
+// Tour/Konzertphase/Show projects here, with their period.
 export async function POST(request) {
   try {
     const ctx = await bookingContext();

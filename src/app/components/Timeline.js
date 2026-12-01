@@ -61,13 +61,14 @@ const POPOVER_WIDTH = 280;
 
 // The kinds of item on the timeline, in filter-bar order. ToDos are numerous
 // and fine-grained, so they're opt-in: off until toggled on.
-// Art of a project made from the timeline. Tour / Konzertphase are booking
+// Art of a project made from the timeline. Tour / Konzertphase / Show are booking
 // projects (they also appear in the Booking app); Sonstige stays a plain
 // timeline project.
 const PROJECT_KINDS = [
   { value: "sonstige", label: "Sonstige" },
   { value: "tour", label: "Tour" },
   { value: "konzertphase", label: "Konzertphase" },
+  { value: "show", label: "Show" },
 ];
 const projectKindLabel = (kind) =>
   PROJECT_KINDS.find((k) => k.value === kind)?.label || "Sonstige";
@@ -586,7 +587,7 @@ export default function Timeline({ onOpenEntry }) {
           end_date: projectEnd,
         });
       } else {
-        // Tour / Konzertphase: a booking project, shown in the Booking app.
+        // Tour / Konzertphase / Show: a booking project, shown in the Booking app.
         await createBookingProject(projectName.trim(), {
           kind: projectKind,
           start_date: projectStart,

@@ -30,7 +30,11 @@ import "../../../styles/booking/booking.css";
 const TABS = [
   { key: "booking", label: "Booking", adminOnly: true },
   { key: "shows", label: "Shows" },
-  { key: "tourplan", label: "Tourplan", kinds: ["tour", "konzertphase"] },
+  {
+    key: "tourplan",
+    label: "Tourplan",
+    kinds: ["tour", "konzertphase", "show"],
+  },
 ];
 
 // Second row under the Booking tab. Auswahl comes first and is the default.
