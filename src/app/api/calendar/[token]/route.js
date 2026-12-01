@@ -7,7 +7,8 @@ import { NEW_VENUE_NAME } from "@/lib/bookingFields";
 //    event titled "[Workspace]gig @ [Venue]".
 //  - "todos": the token owner's own ToDos that have a date (assignee = their
 //    profile name, matched like the ToDo list: trimmed, case-insensitive).
-//    All-day events "[Titel] ([Workspace])"; done ones get a leading "✓ ".
+//    One-hour events at 10:00 "[Titel] ([Workspace])"; done ones get a
+//    leading "✓ ". ToDos without a date are left out.
 // The feed's scope picks the workspaces: "workspace" = only the feed's own,
 // "all" = every workspace the owner belongs to (role checked per workspace).
 // No session: calendar apps can't log in, the secret token is the credential
@@ -237,8 +238,9 @@ async function todoEvents(db, userId, workspace) {
       "BEGIN:VEVENT",
       `UID:${todo.id}@protokolle-todo`,
       `DTSTAMP:${stamp(todo.updated_at)}`,
-      `DTSTART;VALUE=DATE:${icsDate(todo.scheduled)}`,
-      `DTEND;VALUE=DATE:${icsDate(nextDay(todo.scheduled))}`,
+      // Floating local time (no TZ): 10:00–11:00 wherever the calendar is.
+      `DTSTART:${icsDate(todo.scheduled)}T100000`,
+      `DTEND:${icsDate(todo.scheduled)}T110000`,
       `SUMMARY:${escapeText(`${todo.done ? "✓ " : ""}${todo.title}${workspace.name ? ` (${workspace.name})` : ""}`)}`,
     );
     if (todo.topic) out.push(`DESCRIPTION:${escapeText(todo.topic)}`);
