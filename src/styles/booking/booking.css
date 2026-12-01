@@ -1008,6 +1008,33 @@
   color: var(--color-muted);
 }
 
+/* Auswahl › Zusage: "für [Datum] ✓ ✗" while the gig date is entered. */
+.booking-zusage-entry {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.main-content .booking-venues-table input.booking-zusage-date {
+  width: auto;
+  padding: 0 var(--space-1);
+  font: inherit;
+}
+
+/* The saved "für 12.03.27" — click to change the gig date. */
+.main-content .booking-venues-table button.booking-zusage-change {
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-btn);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.main-content .booking-venues-table button.booking-zusage-change:hover {
+  background-color: var(--marker-yellow);
+}
+
 /* Status cell tint: nicht angeschrieben = very light red, im Kontakt =
    very light blue. Kept on row hover. */
 .booking-venues-table {

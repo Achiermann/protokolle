@@ -63,7 +63,8 @@ const VENUE_STATUSES = [
   { key: "angeschrieben", label: "Angeschrieben", since: "am" },
   { key: "nachgehakt", label: "Nachgehakt", since: "am" },
   { key: "im_kontakt", label: "Im Kontakt", since: "seit" },
-  { key: "zusage", label: "Zusage", since: "am" },
+  // Zusage: "für" + the date of the gig (its show), entered when choosing it.
+  { key: "zusage", label: "Zusage", since: "für" },
   { key: "absage", label: "Absage", since: "am" },
 ];
 
@@ -105,6 +106,7 @@ export default function BookingProjects({
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
   const createProject = useBookingStore((state) => state.createProject);
   const createShow = useBookingStore((state) => state.createShow);
+  const updateShow = useBookingStore((state) => state.updateShow);
   const setProjectSelectedVenues = useBookingStore(
     (state) => state.setProjectSelectedVenues,
   );
@@ -317,26 +319,58 @@ export default function BookingProjects({
     }
   };
 
-  // Every status except "Nicht angeschrieben" stamps today's date; back to
-  // "Nicht angeschrieben" clears it.
-  // "Zusage" also puts a show at that venue into the project (unless it
-  // already has one there), dated at the project's start or today — the real
-  // date gets set in the Tourplan / Shows afterwards.
+  // The project's show at a venue (the gig a Zusage stands for), if any.
+  const showAtVenue = (venueId) =>
+    projectShows.find((s) => s.venue_id === venueId) || null;
+
+  // Venue whose Zusage date is being entered: { venueId, date }.
+  const [zusageDraft, setZusageDraft] = useState(null);
+  const [zusageBusy, setZusageBusy] = useState(false);
+
+  // Every status except "Nicht angeschrieben" / "Zusage" stamps today's date;
+  // back to "Nicht angeschrieben" clears it. "Zusage" first asks for the date
+  // the gig takes place (saved on confirming the date, see confirmZusage).
   const handleStatusChange = async (venueId, status) => {
+    if (status === "zusage") {
+      const show = showAtVenue(venueId);
+      setZusageDraft({
+        venueId,
+        date: show?.show_date || project?.start_date || todayIso(),
+      });
+      return;
+    }
+    if (zusageDraft?.venueId === venueId) setZusageDraft(null);
     await saveVenueState(venueId, {
       status,
       contacted_on: status === "nicht_angeschrieben" ? null : todayIso(),
     });
-    if (status !== "zusage" || !project) return;
-    const hasShow = shows.some(
-      (s) => s.project_id === project.id && s.venue_id === venueId,
-    );
-    if (hasShow) return;
+  };
+
+  // "Zusage für <Datum>": saves the status with that date and puts the gig
+  // into the project — a new show at the venue (Shows + Tourplan), or the
+  // existing one moved to that date.
+  const confirmZusage = async () => {
+    if (!project || !zusageDraft?.date || zusageBusy) return;
+    const { venueId, date } = zusageDraft;
+    setZusageBusy(true);
     try {
-      await createShow(project.id, project.start_date || todayIso(), venueId);
-      toast.success("Show bei den Shows eingefügt");
+      await updateProjectVenue(project.id, venueId, {
+        status: "zusage",
+        contacted_on: date,
+      });
+      const show = showAtVenue(venueId);
+      if (!show) {
+        await createShow(project.id, date, venueId);
+        toast.success(`Show am ${formatShortDate(date)} eingetragen`);
+      } else if (show.show_date !== date) {
+        await updateShow(show.id, { show_date: date });
+        toast.success(`Show auf den ${formatShortDate(date)} verschoben`);
+      }
+      setZusageDraft(null);
     } catch (error) {
       toast.error(error.message);
+    } finally {
+      setZusageBusy(false);
     }
   };
 
@@ -609,6 +643,12 @@ export default function BookingProjects({
                   const statusInfo =
                     VENUE_STATUSES.find((s) => s.key === status) ||
                     VENUE_STATUSES[0];
+                  // Zusage shows the gig's date (its show, which may have been
+                  // moved in the Tourplan since); other statuses their stamp.
+                  const statusDate =
+                    (status === "zusage" && showAtVenue(v.id)?.show_date) ||
+                    venueState?.contacted_on;
+                  const zusageDraftHere = zusageDraft?.venueId === v.id;
                   // Every Auswahl row has the arrow: the Kommentar lives only
                   // in the unfolded info box (Feedback stays in its column).
                   const hasMore = isSelectionView;
@@ -705,7 +745,7 @@ export default function BookingProjects({
                               <select
                                 className="booking-status-select"
                                 aria-label={`Status ${v.name}`}
-                                value={status}
+                                value={zusageDraftHere ? "zusage" : status}
                                 onChange={(e) =>
                                   handleStatusChange(v.id, e.target.value)
                                 }
@@ -719,11 +759,71 @@ export default function BookingProjects({
                             ) : (
                               statusInfo.label
                             )}
-                            {statusInfo.since && venueState?.contacted_on && (
-                              <span className="booking-status-date">
-                                {statusInfo.since}{" "}
-                                {formatShortDate(venueState.contacted_on)}
+                            {zusageDraftHere ? (
+                              <span className="booking-status-date booking-zusage-entry">
+                                für
+                                <input
+                                  type="date"
+                                  className="booking-zusage-date"
+                                  aria-label={`Datum der Show ${v.name}`}
+                                  value={zusageDraft.date}
+                                  autoFocus
+                                  onChange={(e) =>
+                                    setZusageDraft({
+                                      venueId: v.id,
+                                      date: e.target.value,
+                                    })
+                                  }
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") confirmZusage();
+                                    if (e.key === "Escape")
+                                      setZusageDraft(null);
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  className="booking-presence booking-select-toggle"
+                                  aria-label="Zusage speichern"
+                                  title="Zusage speichern"
+                                  disabled={!zusageDraft.date || zusageBusy}
+                                  onClick={confirmZusage}
+                                >
+                                  <Check size={15} strokeWidth={1.5} />
+                                </button>
+                                <button
+                                  type="button"
+                                  className="booking-presence booking-select-toggle"
+                                  aria-label="Abbrechen"
+                                  title="Abbrechen"
+                                  onClick={() => setZusageDraft(null)}
+                                >
+                                  <X size={15} strokeWidth={1.5} />
+                                </button>
                               </span>
+                            ) : (
+                              statusInfo.since &&
+                              statusDate &&
+                              (isIntern && status === "zusage" ? (
+                                <button
+                                  type="button"
+                                  className="booking-status-date booking-zusage-change"
+                                  title="Datum der Show ändern"
+                                  onClick={() =>
+                                    setZusageDraft({
+                                      venueId: v.id,
+                                      date: statusDate,
+                                    })
+                                  }
+                                >
+                                  {statusInfo.since}{" "}
+                                  {formatShortDate(statusDate)}
+                                </button>
+                              ) : (
+                                <span className="booking-status-date">
+                                  {statusInfo.since}{" "}
+                                  {formatShortDate(statusDate)}
+                                </span>
+                              ))
                             )}
                           </td>
                         )}
