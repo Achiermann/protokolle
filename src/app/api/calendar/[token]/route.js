@@ -3,8 +3,8 @@ import { NEW_VENUE_NAME } from "@/lib/bookingFields";
 
 // GET /api/calendar/<token>.ics — iCal subscription, by the feed's kind:
 //  - "shows": booking shows. Admins get every show of a workspace, members
-//    only the shows of projects they were added to. Each show is an all-day
-//    event titled "[Workspace]gig @ [Venue]".
+//    only the shows of projects they were added to. Each show is titled
+//    "[Workspace]gig @ [Venue]" and spans its schedule (default 20:00–21:00).
 //  - "todos": the token owner's own ToDos that have a date (assignee = their
 //    profile name, matched like the ToDo list: trimmed, case-insensitive).
 //    One-hour events at 10:00 "[Titel] ([Workspace])"; done ones get a
@@ -43,11 +43,6 @@ function fold(line) {
 }
 
 const icsDate = (iso) => iso.replace(/-/g, "");
-const nextDay = (iso) => {
-  const d = new Date(`${iso}T12:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 1);
-  return d.toISOString().slice(0, 10);
-};
 const stamp = (ts) =>
   new Date(ts || Date.now())
     .toISOString()
@@ -137,13 +132,53 @@ export async function GET(request, { params }) {
   }
 }
 
+// A show's time span from its schedule (Ablauf): from the first timed line
+// to the last one plus an hour, read in list order; a time earlier than the
+// one before it counts as after midnight. Without any time: 20:00–21:00.
+// Floating local times (no TZ). Also returns the schedule as text lines.
+const DEFAULT_SHOW_MINUTES = 20 * 60;
+function showTimes(show) {
+  const items = Array.isArray(show.schedule_items) ? show.schedule_items : [];
+  const lines = items
+    .filter((item) => item?.time || item?.text)
+    .map((item) =>
+      [item.time, (item.text || "").trim()].filter(Boolean).join(" "),
+    );
+  const minutes = [];
+  let offset = 0;
+  for (const item of items) {
+    const match = /^(\d{1,2}):(\d{2})$/.exec(item?.time || "");
+    if (!match) continue;
+    let value = Number(match[1]) * 60 + Number(match[2]) + offset;
+    if (minutes.length && value < minutes[minutes.length - 1]) {
+      offset += 24 * 60;
+      value += 24 * 60;
+    }
+    minutes.push(value);
+  }
+  const first = minutes.length ? minutes[0] : DEFAULT_SHOW_MINUTES;
+  const last = minutes.length ? minutes[minutes.length - 1] : first;
+  return {
+    start: localStamp(show.show_date, first),
+    end: localStamp(show.show_date, last + 60),
+    lines,
+  };
+}
+
+// "YYYYMMDDTHHMMSS" for a date plus minutes from its midnight (may roll over).
+function localStamp(isoDate, minutesFromMidnight) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCMinutes(minutesFromMidnight);
+  return d.toISOString().slice(0, 19).replace(/[-:]/g, "");
+}
+
 // The booking shows of one workspace this user may see, as VEVENT lines.
 async function showEvents(db, userId, workspace) {
   const { id: workspaceId, role, name: workspaceName } = workspace;
   let showsQuery = db
     .from("booking_shows")
     .select(
-      "id, show_date, label, event_name, updated_at, project_id, venue_id",
+      "id, show_date, label, event_name, schedule_items, updated_at, project_id, venue_id",
     )
     .eq("workspace_id", workspaceId)
     .order("show_date", { ascending: true });
@@ -192,19 +227,23 @@ async function showEvents(db, userId, workspace) {
           .filter(Boolean)
           .join(", ")
       : "";
+    const { start, end, lines: scheduleLines } = showTimes(show);
     const description = [
       projectById.get(show.project_id)?.name,
       show.event_name,
+      scheduleLines.length ? "" : null,
+      ...scheduleLines,
     ]
-      .filter(Boolean)
-      .join("\n");
+      .filter((line) => line !== null && line !== undefined)
+      .join("\n")
+      .trim();
 
     out.push(
       "BEGIN:VEVENT",
       `UID:${show.id}@protokolle-booking`,
       `DTSTAMP:${stamp(show.updated_at)}`,
-      `DTSTART;VALUE=DATE:${icsDate(show.show_date)}`,
-      `DTEND;VALUE=DATE:${icsDate(nextDay(show.show_date))}`,
+      `DTSTART:${start}`,
+      `DTEND:${end}`,
       `SUMMARY:${escapeText(`${workspaceName}gig @ ${venueName}`)}`,
     );
     if (location) out.push(`LOCATION:${escapeText(location)}`);
