@@ -2,7 +2,9 @@ import { create } from "zustand";
 
 // Booking › Persona: the workspace's contact list (several thousand rows).
 // Kept out of /api/booking so the Booking start stays light; loaded the
-// first time the Persona view opens, per workspace.
+// first time the Persona view opens, per workspace. Every later opening shows
+// the cached list at once and refreshes it in the background, so imports and
+// edits made elsewhere show up without a page reload.
 export const usePersonasStore = create((set, get) => ({
   // *** VARIABLES ***
   personas: [],
@@ -15,8 +17,10 @@ export const usePersonasStore = create((set, get) => ({
   ensurePersonas: async (workspaceId) => {
     const state = get();
     if (state.loading) return;
-    if (state.loaded && state.workspaceId === workspaceId) return;
-    set({ loading: true, error: null });
+    const cached = state.loaded && state.workspaceId === workspaceId;
+    // Another workspace's list must not show while this one loads.
+    if (cached) set({ loading: true });
+    else set({ personas: [], loaded: false, loading: true, error: null });
     try {
       const response = await fetch("/api/booking/personas");
       const data = await response.json().catch(() => ({}));
@@ -32,7 +36,10 @@ export const usePersonasStore = create((set, get) => ({
         loading: false,
       });
     } catch (error) {
-      set({ error: error.message, loading: false });
+      // A failed background refresh keeps the cached list.
+      set(
+        cached ? { loading: false } : { error: error.message, loading: false },
+      );
     }
   },
 
