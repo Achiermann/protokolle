@@ -1200,3 +1200,26 @@
   align-items: center;
   gap: var(--space-1);
 }
+
+/* Persona: title · search · Neue Persona in one row of the sticky toolbar. */
+.booking-personas-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.booking-personas-header .booking-personas-search {
+  flex: 1 1 14rem;
+  max-width: 28rem;
+}
+
+.main-content .booking-personas-search input {
+  font-size: 0.9375rem;
+  padding: var(--space-2) var(--space-3);
+}
+
+/* Without the search the filter row starts on the left. */
+.booking-personas-actions {
+  justify-content: flex-start;
+}

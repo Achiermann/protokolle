@@ -284,8 +284,29 @@ export default function BookingPersonas() {
   return (
     <div className="entry-list booking">
       <div className="entry-list-toolbar booking-toolbar" ref={toolbarRef}>
-        <div className="entry-list-header">
+        <div className="entry-list-header booking-personas-header">
           <h2 className="section-title">Persona</h2>
+          {/* In the sticky toolbar, so it stays reachable while scrolling. */}
+          <label className="booking-venues-search booking-personas-search">
+            <Search size={16} strokeWidth={1.5} aria-hidden="true" />
+            <input
+              type="search"
+              value={search}
+              placeholder="Suchbegriff …"
+              aria-label="Personas durchsuchen"
+              title="Sucht in allen Feldern: Name, Agentur / Act, Funktion, Branche, Ort, Mail, Notizen …"
+              disabled={!loaded}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                resetPaging();
+              }}
+              onKeyDown={(e) => {
+                if (e.key !== "Escape") return;
+                setSearch("");
+                resetPaging();
+              }}
+            />
+          </label>
           <button
             type="button"
             className="booking-project-pill booking-add-button"
@@ -309,20 +330,6 @@ export default function BookingPersonas() {
 
       {loaded && personas.length > 0 && (
         <div className="booking-venues-actions booking-personas-actions">
-          <label className="booking-venues-search">
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              placeholder="Suchen: Name, Agentur, Funktion, Mail …"
-              aria-label="Personas durchsuchen"
-              onChange={(e) => {
-                setSearch(e.target.value);
-                resetPaging();
-              }}
-              onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-            />
-          </label>
           <div className="booking-personas-filters">
             <select
               className="booking-personas-filter"
