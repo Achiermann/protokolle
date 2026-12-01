@@ -106,3 +106,8 @@
   text-decoration: none;
   filter: brightness(0.95);
 }
+
+/* Kalender-Abo: "Nur dieser Workspace" / "Alle Workspaces" above the link. */
+.settings-calendar-scope {
+  margin-bottom: var(--space-3);
+}

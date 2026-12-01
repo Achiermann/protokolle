@@ -5,21 +5,22 @@ import { CalendarPlus, Copy, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 
 // Einstellungen › Kalender-Abo: the caller's personal iCal links (served by
-// /api/calendar/<token>.ics), one per kind, each with its own token.
+// /api/calendar/<token>.ics), one per kind, each with its own token and
+// scope: this workspace only, or every workspace you belong to.
 const FEEDS = {
-  shows: {
-    title: "Kalender-Abo Shows",
-    hint: "Alle Shows als Kalender-Abo. Neue und geänderte Shows erscheinen automatisch.",
-  },
-  todos: {
-    title: "Kalender-Abo ToDos",
-    hint: "Deine ToDos mit Datum als Kalender-Abo (erledigte mit ✓). Neue und geänderte ToDos erscheinen automatisch.",
-  },
+  shows: { title: "Kalender-Abo Shows" },
+  todos: { title: "Kalender-Abo ToDos" },
 };
+
+const SCOPES = [
+  { value: "workspace", label: "Nur dieser Workspace" },
+  { value: "all", label: "Alle Workspaces" },
+];
 
 export default function CalendarFeed({ kind = "shows" }) {
   // *** VARIABLES ***
   const [url, setUrl] = useState(null);
+  const [scope, setScope] = useState("workspace");
   const [busy, setBusy] = useState(false);
 
   // *** FUNCTIONS/HANDLERS ***
@@ -32,6 +33,24 @@ export default function CalendarFeed({ kind = "shows" }) {
       throw new Error(data.error?.message || "Kalender-Link nicht verfügbar");
     }
     setUrl(data.url);
+    if (data.scope) setScope(data.scope);
+  };
+
+  const handleScope = async (next) => {
+    if (next === scope) return;
+    const previous = scope;
+    setScope(next);
+    try {
+      const response = await fetch(`/api/booking/calendar-feed?kind=${kind}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope: next }),
+      });
+      if (!response.ok) throw new Error();
+    } catch {
+      setScope(previous);
+      toast.error("Einstellung konnte nicht gespeichert werden");
+    }
   };
 
   useEffect(() => {
@@ -72,11 +91,20 @@ export default function CalendarFeed({ kind = "shows" }) {
   return (
     <section className="settings-section">
       <h3 className="settings-section-title">{FEEDS[kind].title}</h3>
-      <p className="settings-hint">
-        {FEEDS[kind].hint} Der Link ist persönlich – nicht weitergeben.
-      </p>
       {url ? (
         <>
+          <div className="member-toggle-group settings-calendar-scope">
+            {SCOPES.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                className={`member-toggle ${scope === option.value ? "member-toggle-selected" : ""}`}
+                onClick={() => handleScope(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
           <input
             type="text"
             className="settings-calendar-url"

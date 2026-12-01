@@ -2,12 +2,14 @@ import { createSupabaseAdminClient } from "@/db/supabase-admin";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
 
 // GET /api/calendar/<token>.ics — iCal subscription, by the feed's kind:
-//  - "shows": booking shows. Admins get every show of the workspace, members
+//  - "shows": booking shows. Admins get every show of a workspace, members
 //    only the shows of projects they were added to. Each show is an all-day
-//    event titled "[Workspace]show @ [Venue]".
+//    event titled "[Workspace]gig @ [Venue]".
 //  - "todos": the token owner's own ToDos that have a date (assignee = their
 //    profile name, matched like the ToDo list: trimmed, case-insensitive).
-//    All-day events "ToDo: [Titel]"; done ones stay, as "✓ [Titel]".
+//    All-day events "[Titel] ([Workspace])"; done ones get a leading "✓ ".
+// The feed's scope picks the workspaces: "workspace" = only the feed's own,
+// "all" = every workspace the owner belongs to (role checked per workspace).
 // No session: calendar apps can't log in, the secret token is the credential
 // (see migrations 0031, 0039). Reads with the service role, so visibility is
 // enforced here. A token of someone who left the workspace serves nothing.
@@ -66,43 +68,57 @@ export async function GET(request, { params }) {
 
     const { data: feed } = await db
       .from("calendar_feeds")
-      .select("user_id, workspace_id, kind")
+      .select("user_id, workspace_id, kind, scope")
       .eq("token", token)
       .maybeSingle();
     if (!feed) return notFound();
 
-    const [{ data: membership }, { data: workspace }] = await Promise.all([
-      db
-        .from("workspace_members")
-        .select("role")
-        .eq("workspace_id", feed.workspace_id)
-        .eq("user_id", feed.user_id)
-        .maybeSingle(),
-      db
-        .from("workspaces")
-        .select("name")
-        .eq("id", feed.workspace_id)
-        .maybeSingle(),
-    ]);
-    if (!membership) return notFound();
+    const { data: memberships } = await db
+      .from("workspace_members")
+      .select("workspace_id, role")
+      .eq("user_id", feed.user_id);
+    // A token of someone who left the feed's workspace serves nothing.
+    if (!(memberships || []).some((m) => m.workspace_id === feed.workspace_id))
+      return notFound();
 
-    const workspaceName = workspace?.name || "";
+    const isAll = feed.scope === "all";
+    const scoped = (memberships || []).filter(
+      (m) => isAll || m.workspace_id === feed.workspace_id,
+    );
+    const { data: workspaceRows } = await db
+      .from("workspaces")
+      .select("id, name")
+      .in(
+        "id",
+        scoped.map((m) => m.workspace_id),
+      );
+    const nameById = new Map((workspaceRows || []).map((w) => [w.id, w.name]));
+    const workspaces = scoped.map((m) => ({
+      id: m.workspace_id,
+      role: m.role,
+      name: nameById.get(m.workspace_id) || "",
+    }));
+
     const isTodos = feed.kind === "todos";
+    const label = isTodos ? "ToDos" : "Shows";
+    const calName = isAll
+      ? label
+      : `${nameById.get(feed.workspace_id) || ""} ${label}`.trim();
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
       `PRODID:-//Protokolle//${isTodos ? "ToDos" : "Booking Shows"}//DE`,
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
-      `X-WR-CALNAME:${escapeText(`${workspaceName} ${isTodos ? "ToDos" : "Shows"}`.trim())}`,
+      `X-WR-CALNAME:${escapeText(calName)}`,
       "X-PUBLISHED-TTL:PT1H",
       "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     ];
-    if (isTodos) {
-      lines.push(...(await todoEvents(db, feed)));
-    } else {
+    for (const workspace of workspaces) {
       lines.push(
-        ...(await showEvents(db, feed, membership.role, workspaceName)),
+        ...(isTodos
+          ? await todoEvents(db, feed.user_id, workspace)
+          : await showEvents(db, feed.user_id, workspace)),
       );
     }
     lines.push("END:VCALENDAR");
@@ -120,22 +136,23 @@ export async function GET(request, { params }) {
   }
 }
 
-// The booking shows this member may see, as VEVENT lines.
-async function showEvents(db, feed, role, workspaceName) {
+// The booking shows of one workspace this user may see, as VEVENT lines.
+async function showEvents(db, userId, workspace) {
+  const { id: workspaceId, role, name: workspaceName } = workspace;
   let showsQuery = db
     .from("booking_shows")
     .select(
       "id, show_date, label, event_name, updated_at, project_id, venue_id",
     )
-    .eq("workspace_id", feed.workspace_id)
+    .eq("workspace_id", workspaceId)
     .order("show_date", { ascending: true });
 
   if (!isAdminRole(role)) {
     const { data: memberRows } = await db
       .from("booking_project_members")
       .select("project_id")
-      .eq("workspace_id", feed.workspace_id)
-      .eq("user_id", feed.user_id);
+      .eq("workspace_id", workspaceId)
+      .eq("user_id", userId);
     const projectIds = (memberRows || []).map((r) => r.project_id);
     if (projectIds.length === 0) showsQuery = null;
     else showsQuery = showsQuery.in("project_id", projectIds);
@@ -187,7 +204,7 @@ async function showEvents(db, feed, role, workspaceName) {
       `DTSTAMP:${stamp(show.updated_at)}`,
       `DTSTART;VALUE=DATE:${icsDate(show.show_date)}`,
       `DTEND;VALUE=DATE:${icsDate(nextDay(show.show_date))}`,
-      `SUMMARY:${escapeText(`${workspaceName}show @ ${venueName}`)}`,
+      `SUMMARY:${escapeText(`${workspaceName}gig @ ${venueName}`)}`,
     );
     if (location) out.push(`LOCATION:${escapeText(location)}`);
     if (description) out.push(`DESCRIPTION:${escapeText(description)}`);
@@ -196,12 +213,12 @@ async function showEvents(db, feed, role, workspaceName) {
   return out;
 }
 
-// The feed owner's ToDos with a date, as VEVENT lines.
-async function todoEvents(db, feed) {
+// The feed owner's ToDos with a date in one workspace, as VEVENT lines.
+async function todoEvents(db, userId, workspace) {
   const { data: profile } = await db
     .from("profiles")
     .select("name, display_name")
-    .eq("id", feed.user_id)
+    .eq("id", userId)
     .maybeSingle();
   const ownName = normalizeName(profile?.name || profile?.display_name);
   if (!ownName) return [];
@@ -209,7 +226,7 @@ async function todoEvents(db, feed) {
   const { data: todos } = await db
     .from("todos")
     .select("id, title, assignee, topic, scheduled, done, updated_at")
-    .eq("workspace_id", feed.workspace_id)
+    .eq("workspace_id", workspace.id)
     .not("scheduled", "is", null)
     .order("scheduled", { ascending: true });
 
@@ -222,7 +239,7 @@ async function todoEvents(db, feed) {
       `DTSTAMP:${stamp(todo.updated_at)}`,
       `DTSTART;VALUE=DATE:${icsDate(todo.scheduled)}`,
       `DTEND;VALUE=DATE:${icsDate(nextDay(todo.scheduled))}`,
-      `SUMMARY:${escapeText(`${todo.done ? "✓" : "ToDo:"} ${todo.title}`)}`,
+      `SUMMARY:${escapeText(`${todo.done ? "✓ " : ""}${todo.title}${workspace.name ? ` (${workspace.name})` : ""}`)}`,
     );
     if (todo.topic) out.push(`DESCRIPTION:${escapeText(todo.topic)}`);
     out.push("TRANSP:TRANSPARENT", "END:VEVENT");
