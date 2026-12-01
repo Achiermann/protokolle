@@ -25,7 +25,7 @@ import { ScheduleField } from "./ScheduleEditor";
 // Every editable field of the Intern sheet, grouped like the Public sheet.
 // source: which row the value lives on — the show, or its venue (shared by
 // every show played there).
-const SECTIONS = [
+export const SECTIONS = [
   {
     key: "schedule",
     title: "Schedule",
@@ -133,7 +133,7 @@ const SECTIONS = [
 ];
 
 // `columns`: long text (more than LONG_TEXT_LINES) flows into two columns.
-function MultilineView({ text, columns = false }) {
+export function MultilineView({ text, columns = false }) {
   if (columns && isLongText(text)) {
     return <div className="booking-pre booking-pre-columns">{text}</div>;
   }

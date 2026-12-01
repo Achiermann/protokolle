@@ -17,6 +17,7 @@ import { useBookingStore } from "../../stores/useBookingStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import ShowDetail from "./Tourplan";
 import InternSheet from "./InternSheet";
+import ShowCard from "./ShowCard";
 import ProjectPanel from "./ProjectPanel";
 import EditableField from "./EditableField";
 import NoteClip from "./NoteClip";
@@ -299,6 +300,8 @@ export default function BookingProjects({
   // report of the clipped Feedback cell is kept for NoteClip.
   const [noteOverflow, setNoteOverflow] = useState({});
   const [expandedVenues, setExpandedVenues] = useState(() => new Set());
+  // Projekte › Shows: the show whose info card is unfolded (one at a time).
+  const [openShowId, setOpenShowId] = useState(null);
   const reportOverflow = useCallback((venueId, field, cut) => {
     setNoteOverflow((prev) =>
       Boolean(prev[venueId]?.[field]) === cut
@@ -905,13 +908,14 @@ export default function BookingProjects({
         </div>
       )}
 
-      {/* Overview of the project's shows: Datum · Venue · Stadt. On a tour a
-          row opens that show in the Tourplan. */}
+      {/* Overview of the project's shows: Datum · Venue · Stadt. A row
+          unfolds its info card (ShowCard) right below; one open at a time. */}
       {project && tab?.key === "shows" && projectShows.length > 0 && (
         <div className="card booking-shows-card">
           <table className="booking-shows-table">
             <thead>
               <tr>
+                <th className="booking-shows-expand" aria-label="Details" />
                 <th>Datum</th>
                 <th>Venue</th>
                 <th>Stadt</th>
@@ -920,26 +924,57 @@ export default function BookingProjects({
             <tbody>
               {projectShows.map((show) => {
                 const venue = venueById.get(show.venue_id);
-                const canOpen = tabs.some((t) => t.key === "tourplan");
+                const hasTourplan = tabs.some((t) => t.key === "tourplan");
+                const open = openShowId === show.id;
+                const toggle = () => setOpenShowId(open ? null : show.id);
                 return (
-                  <tr
-                    key={show.id}
-                    className={canOpen ? "booking-shows-row-link" : undefined}
-                    onClick={
-                      canOpen
-                        ? () => {
-                            setSelectedShowId(show.id);
-                            setActiveTab("tourplan");
-                          }
-                        : undefined
-                    }
-                  >
-                    <td className="booking-shows-date">
-                      {formatDate(show.show_date)}
-                    </td>
-                    <td>{showTitle(show, venue) || "–"}</td>
-                    <td>{venue?.city || "–"}</td>
-                  </tr>
+                  <Fragment key={show.id}>
+                    <tr
+                      className={`booking-shows-row-link ${open ? "is-open" : ""}`}
+                      aria-expanded={open}
+                      tabIndex={0}
+                      onClick={toggle}
+                      onKeyDown={(e) => {
+                        if (e.target !== e.currentTarget) return;
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          toggle();
+                        }
+                      }}
+                    >
+                      <td className="booking-shows-expand">
+                        {open ? (
+                          <ChevronDown size={15} strokeWidth={1.5} />
+                        ) : (
+                          <ChevronRight size={15} strokeWidth={1.5} />
+                        )}
+                      </td>
+                      <td className="booking-shows-date">
+                        {formatDate(show.show_date)}
+                      </td>
+                      <td>{showTitle(show, venue) || "–"}</td>
+                      <td>{venue?.city || "–"}</td>
+                    </tr>
+                    {open && (
+                      <tr className="booking-shows-detail-row">
+                        <td colSpan={4}>
+                          <ShowCard
+                            show={show}
+                            venue={venue}
+                            editable={isIntern}
+                            onOpenTourplan={
+                              hasTourplan
+                                ? () => {
+                                    setSelectedShowId(show.id);
+                                    setActiveTab("tourplan");
+                                  }
+                                : undefined
+                            }
+                          />
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 );
               })}
             </tbody>

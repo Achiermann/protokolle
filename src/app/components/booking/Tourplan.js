@@ -13,7 +13,7 @@ import {
 
 const LINK_ICONS = { map: MapPin, mail: Mail };
 
-function SectionBody({ section }) {
+export function SectionBody({ section }) {
   if (section.type === "schedule") {
     return (
       <table className="booking-schedule">
