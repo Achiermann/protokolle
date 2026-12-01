@@ -1176,9 +1176,13 @@
   flex-wrap: wrap;
 }
 
-.booking-personas-table td {
-  max-width: 18rem;
-  overflow-wrap: anywhere;
+/* Every list row one line high: long values end in "…" (full text on
+   hover and in the card). The detail card underneath wraps normally. */
+.booking-personas-table .booking-venue-row td {
+  max-width: 14rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .booking-personas-more {

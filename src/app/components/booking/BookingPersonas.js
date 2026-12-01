@@ -267,10 +267,11 @@ export default function BookingPersonas() {
         return (
           p.phone && (
             <a
-              className="booking-link booking-pre"
+              className="booking-link"
               href={`tel:${p.phone.split("\n")[0].replace(/[^+0-9]/g, "")}`}
             >
-              {p.phone}
+              {/* One line in the list; the card shows every number. */}
+              {p.phone.split("\n")[0]}
             </a>
           )
         );
@@ -456,6 +457,8 @@ export default function BookingPersonas() {
                         className={
                           c.key === "name" ? "booking-venue-name" : undefined
                         }
+                        // Cut-off text: the full value on hover.
+                        title={p[c.key] || undefined}
                       >
                         {renderCell(c.key, p)}
                       </td>
