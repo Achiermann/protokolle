@@ -11,7 +11,6 @@
   font-size: 0.9375rem;
 }
 
-
 /* Table view (same look as Booking › Venues). */
 .forderbereiche-table td {
   vertical-align: top;
@@ -25,4 +24,11 @@
 .forderbereiche-table .booking-link {
   margin-top: 0;
   white-space: nowrap;
+}
+
+/* A little more air between the rows than the shared table (0.375rem);
+   same in Eingabefristen (eingabefristen.css). */
+.entry-list-table.forderbereiche-table td {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }

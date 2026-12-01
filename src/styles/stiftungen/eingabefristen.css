@@ -1,9 +1,10 @@
+/* Eingabefristen: same table as Förderbereiche (Booking › Venues look),
+   black and white. Jahr / Monat are plain group rows. */
 .eingabefristen {
   width: 100%;
 }
 
 .eingabefristen-header {
-  margin-bottom: var(--space-5);
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -21,71 +22,30 @@
   font-size: 0.9375rem;
 }
 
-.eingabefristen-table {
-  width: 100%;
-  border-collapse: collapse;
-  background-color: transparent;
-  border: none;
-  border-radius: var(--radius-lg);
-  overflow: hidden;
+.eingabefristen-table .eingabefristen-frist {
+  font-variant-numeric: tabular-nums;
 }
 
-.eingabefristen-table thead {
-  background-color: var(--color-surface);
-  border-bottom: 2px solid var(--color-border);
+/* A little more air between the rows than the shared table (0.375rem);
+   same in Förderbereiche (forderbereiche.css). */
+.entry-list-table.eingabefristen-table td {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
 }
 
-.eingabefristen-table th {
-  padding: var(--space-4);
+/* Group rows: no hover, no row rule; Jahr bigger, Monat bold. */
+.entry-list-table.eingabefristen-table .eingabefristen-group td {
+  color: var(--color-text);
+  font-weight: 600;
+  background: transparent;
 }
 
-.eingabefristen-table td {
-  padding: var(--space-4);
-  vertical-align: top;
-}
-
-.eingabefristen-table tbody tr:hover {
-  background-color: var(--color-surface);
-}
-
-.eingabefristen-table tbody tr.eingabefristen-month-header:hover,
-.eingabefristen-table tbody tr.eingabefristen-year-header:hover {
-  background-color: transparent;
-}
-
-.eingabefristen-year-header th,
-.eingabefristen-month-header th {
-  padding: var(--space-4) var(--space-4) var(--space-2);
-  background-color: transparent;
-  border: none;
-}
-
-.eingabefristen-year-header th {
+.entry-list-table.eingabefristen-table .eingabefristen-group-year td {
   padding-top: var(--space-5);
+  font-size: 1rem;
+  border-bottom: 1px solid var(--color-border);
 }
 
-/* *** MOBILE *** */
-@media (max-width: 768px) {
-  .eingabefristen {
-    overflow-x: auto;
-  }
-
-  .eingabefristen-table {
-    min-width: 560px;
-  }
-
-  .eingabefristen-table th,
-  .eingabefristen-table td {
-    padding: var(--space-2) var(--space-3);
-    font-size: 0.8125rem;
-  }
-
-  .eingabefristen-year-header th,
-  .eingabefristen-month-header th {
-    padding: var(--space-3) var(--space-3) var(--space-1);
-  }
-
-  .eingabefristen-year-header th {
-    padding-top: var(--space-4);
-  }
+.entry-list-table.eingabefristen-table .eingabefristen-group-month td {
+  padding-top: var(--space-3);
 }

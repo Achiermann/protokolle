@@ -1,23 +1,27 @@
-'use client';
+"use client";
 
-import { Fragment } from 'react';
-import { getFoerderungen, getOldestVerifiedAt } from '../../../data/foerderstellen';
-import '../../../styles/entry-list.css';
-import '../../../styles/stiftungen/eingabefristen.css';
+import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  getFoerderungen,
+  getOldestVerifiedAt,
+} from "../../../data/foerderstellen";
+import "../../../styles/entry-list.css";
+import "../../../styles/booking/booking.css";
+import "../../../styles/stiftungen/eingabefristen.css";
 
 const MONTHS_DE = [
-  'Januar',
-  'Februar',
-  'März',
-  'April',
-  'Mai',
-  'Juni',
-  'Juli',
-  'August',
-  'September',
-  'Oktober',
-  'November',
-  'Dezember',
+  "Januar",
+  "Februar",
+  "März",
+  "April",
+  "Mai",
+  "Juni",
+  "Juli",
+  "August",
+  "September",
+  "Oktober",
+  "November",
+  "Dezember",
 ];
 
 function buildGrouped(items) {
@@ -37,7 +41,7 @@ function buildGrouped(items) {
     if (dates.length === 0) continue;
 
     for (const d of dates) {
-      const [y, m] = d.split('-');
+      const [y, m] = d.split("-");
       if (!byYear.has(y)) byYear.set(y, new Map());
       const months = byYear.get(y);
       if (!months.has(m)) months.set(m, []);
@@ -61,6 +65,8 @@ function buildGrouped(items) {
   return { years, open };
 }
 
+// Same table as Förderbereiche (Booking › Venues look), black and white:
+// Jahr and Monat are plain group rows instead of coloured pills.
 export default function Eingabefristen() {
   // *** VARIABLES ***
   const today = new Date().toISOString().slice(0, 10);
@@ -68,28 +74,60 @@ export default function Eingabefristen() {
   const oldestVerifiedAt = getOldestVerifiedAt();
   const grouped = buildGrouped(items);
 
+  // The column header sticks under the sticky toolbar (as in Förderbereiche).
+  const toolbarRef = useRef(null);
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+
   // *** FUNCTIONS/HANDLERS ***
+  useEffect(() => {
+    const el = toolbarRef.current;
+    if (!el) return undefined;
+    const measure = () => setToolbarHeight(el.offsetHeight);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
   const formatDate = (iso) => {
-    if (!iso) return 'Ganzjährig offen';
-    const [y, m, d] = iso.split('-');
+    if (!iso) return "Ganzjährig offen";
+    const [y, m, d] = iso.split("-");
     return `${d}.${m}.${y}`;
   };
 
   const renderRow = (row) => (
-    <tr key={`${row.id}-${row.einsendeschluss ?? 'open'}`}>
-      <td>{formatDate(row.einsendeschluss)}</td>
-      <td>{row.förderstelle || '—'}</td>
-      <td>{row.förderformat || '—'}</td>
+    <tr
+      key={`${row.id}-${row.einsendeschluss ?? "open"}`}
+      className="entry-list-table-row"
+    >
+      <td className="eingabefristen-frist">
+        {formatDate(row.einsendeschluss)}
+      </td>
+      <td className="booking-venue-name">{row.förderstelle || "—"}</td>
+      <td>{row.förderformat || "—"}</td>
+    </tr>
+  );
+
+  const groupRow = (key, label, level) => (
+    <tr
+      key={key}
+      className={`eingabefristen-group eingabefristen-group-${level}`}
+    >
+      <td colSpan={3}>{label}</td>
     </tr>
   );
 
   return (
-    <div className="eingabefristen">
-      <div className="eingabefristen-header">
-        <h2 className="section-title">Eingabefristen</h2>
-        {oldestVerifiedAt && (
-          <span className="eingabefristen-stand">Stand {formatDate(oldestVerifiedAt)}</span>
-        )}
+    <div className="entry-list eingabefristen">
+      <div className="entry-list-toolbar booking-toolbar" ref={toolbarRef}>
+        <div className="entry-list-header eingabefristen-header">
+          <h2 className="section-title">Eingabefristen</h2>
+          {oldestVerifiedAt && (
+            <span className="eingabefristen-stand">
+              Stand {formatDate(oldestVerifiedAt)}
+            </span>
+          )}
+        </div>
       </div>
 
       {items.length === 0 && (
@@ -97,52 +135,43 @@ export default function Eingabefristen() {
       )}
 
       {items.length > 0 && (
-        <table className="eingabefristen-table">
-          <thead>
-            <tr>
-              <th className="table-header-cell">Eingabefrist</th>
-              <th className="table-header-cell">Förderstelle</th>
-              <th className="table-header-cell">Förderformat</th>
-            </tr>
-          </thead>
-          <tbody>
-            {grouped.years.map((yearGroup) => (
-              <Fragment key={yearGroup.year}>
-                <tr className="eingabefristen-year-header">
-                  <th colSpan={3} className="table-header-cell">
-                    <span className="entry-list-item-topic entry-list-item-topic-c4">
-                      {yearGroup.year}
-                    </span>
-                  </th>
-                </tr>
-                {yearGroup.months.map((g) => (
-                  <Fragment key={`${yearGroup.year}-${g.month}`}>
-                    <tr className="eingabefristen-month-header">
-                      <th colSpan={3} className="table-header-cell">
-                        <span className="entry-list-item-topic entry-list-item-topic-c2">
-                          {MONTHS_DE[parseInt(g.month, 10) - 1]}
-                        </span>
-                      </th>
-                    </tr>
-                    {g.items.map(renderRow)}
-                  </Fragment>
-                ))}
-              </Fragment>
-            ))}
-            {grouped.open.length > 0 && (
-              <Fragment>
-                <tr className="eingabefristen-month-header">
-                  <th colSpan={3} className="table-header-cell">
-                    <span className="entry-list-item-topic entry-list-item-topic-c2">
-                      Ganzjährig offen
-                    </span>
-                  </th>
-                </tr>
-                {grouped.open.map(renderRow)}
-              </Fragment>
-            )}
-          </tbody>
-        </table>
+        <div
+          className="booking-venues-scroll booking-venues-sticky"
+          style={{ "--venues-head-top": `${toolbarHeight}px` }}
+        >
+          <table className="entry-list-table booking-venues-table eingabefristen-table">
+            <thead>
+              <tr>
+                <th>Eingabefrist</th>
+                <th>Förderstelle</th>
+                <th>Förderformat</th>
+              </tr>
+            </thead>
+            <tbody>
+              {grouped.years.map((yearGroup) => (
+                <Fragment key={yearGroup.year}>
+                  {groupRow(`y-${yearGroup.year}`, yearGroup.year, "year")}
+                  {yearGroup.months.map((g) => (
+                    <Fragment key={`${yearGroup.year}-${g.month}`}>
+                      {groupRow(
+                        `m-${yearGroup.year}-${g.month}`,
+                        MONTHS_DE[parseInt(g.month, 10) - 1],
+                        "month",
+                      )}
+                      {g.items.map(renderRow)}
+                    </Fragment>
+                  ))}
+                </Fragment>
+              ))}
+              {grouped.open.length > 0 && (
+                <Fragment>
+                  {groupRow("open", "Ganzjährig offen", "year")}
+                  {grouped.open.map(renderRow)}
+                </Fragment>
+              )}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );
