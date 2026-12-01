@@ -47,5 +47,13 @@
 }
 
 .entry-list-table.eingabefristen-table .eingabefristen-group-month td {
-  padding-top: var(--space-3);
+  padding-top: var(--space-4);
+}
+
+/* The first month sits clearly below the year's rule, not right on it. */
+.entry-list-table.eingabefristen-table
+  .eingabefristen-group-year
+  + .eingabefristen-group-month
+  td {
+  padding-top: var(--space-5);
 }
