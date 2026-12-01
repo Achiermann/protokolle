@@ -3,8 +3,17 @@ import { NextResponse } from "next/server";
 import { getAuthUser } from "@/db/supabase-server";
 import { bookingContext, jsonError } from "@/lib/bookingApi";
 
-// The caller's calendar subscription link for the current workspace
-// (Einstellungen › Kalender-Abo). RLS: everyone manages only their own row.
+// The caller's calendar subscription links for the current workspace
+// (Einstellungen › Kalender-Abo). ?kind=shows (default) = booking shows,
+// ?kind=todos = the caller's own scheduled ToDos; one token per kind.
+// RLS: everyone manages only their own rows.
+
+const KINDS = ["shows", "todos"];
+const kindOf = (request) => {
+  const kind = new URL(request.url).searchParams.get("kind") || "shows";
+  return KINDS.includes(kind) ? kind : null;
+};
+const badKind = () => jsonError(400, "VALIDATION_ERROR", "Unbekanntes Abo");
 
 const newToken = () => randomBytes(24).toString("hex");
 
@@ -30,11 +39,16 @@ async function context() {
   return { ...ctx, userId: user.id };
 }
 
-async function insertFeed(ctx) {
+async function insertFeed(ctx, kind) {
   const { data, error } = await ctx.db
     .from("calendar_feeds")
     .insert([
-      { token: newToken(), user_id: ctx.userId, workspace_id: ctx.workspaceId },
+      {
+        token: newToken(),
+        user_id: ctx.userId,
+        workspace_id: ctx.workspaceId,
+        kind,
+      },
     ])
     .select("token")
     .single();
@@ -42,9 +56,11 @@ async function insertFeed(ctx) {
   return data.token;
 }
 
-// GET — the existing link, created on first use.
+// GET — the existing link of that kind, created on first use.
 export async function GET(request) {
   try {
+    const kind = kindOf(request);
+    if (!kind) return badKind();
     const ctx = await context();
     if (ctx.error) return ctx.error;
     const { data, error } = await ctx.db
@@ -52,9 +68,10 @@ export async function GET(request) {
       .select("token")
       .eq("user_id", ctx.userId)
       .eq("workspace_id", ctx.workspaceId)
+      .eq("kind", kind)
       .maybeSingle();
     if (error) throw error;
-    const token = data?.token || (await insertFeed(ctx));
+    const token = data?.token || (await insertFeed(ctx, kind));
     return NextResponse.json({ url: feedUrl(request, token) });
   } catch (error) {
     return jsonError(500, "FEED_ERROR", error.message || "Fehlgeschlagen");
@@ -64,15 +81,18 @@ export async function GET(request) {
 // POST — replace the link; the old one stops working at once.
 export async function POST(request) {
   try {
+    const kind = kindOf(request);
+    if (!kind) return badKind();
     const ctx = await context();
     if (ctx.error) return ctx.error;
     const { error } = await ctx.db
       .from("calendar_feeds")
       .delete()
       .eq("user_id", ctx.userId)
-      .eq("workspace_id", ctx.workspaceId);
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("kind", kind);
     if (error) throw error;
-    const token = await insertFeed(ctx);
+    const token = await insertFeed(ctx, kind);
     return NextResponse.json({ url: feedUrl(request, token) });
   } catch (error) {
     return jsonError(500, "FEED_ERROR", error.message || "Fehlgeschlagen");

@@ -4,16 +4,29 @@ import { useEffect, useState } from "react";
 import { CalendarPlus, Copy, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 
-// Einstellungen › Kalender-Abo: the caller's personal iCal link with every
-// booking show they can see (served by /api/calendar/<token>.ics).
-export default function CalendarFeed() {
+// Einstellungen › Kalender-Abo: the caller's personal iCal links (served by
+// /api/calendar/<token>.ics), one per kind, each with its own token.
+const FEEDS = {
+  shows: {
+    title: "Kalender-Abo Shows",
+    hint: "Alle Shows als Kalender-Abo. Neue und geänderte Shows erscheinen automatisch.",
+  },
+  todos: {
+    title: "Kalender-Abo ToDos",
+    hint: "Deine ToDos mit Datum als Kalender-Abo (erledigte mit ✓). Neue und geänderte ToDos erscheinen automatisch.",
+  },
+};
+
+export default function CalendarFeed({ kind = "shows" }) {
   // *** VARIABLES ***
   const [url, setUrl] = useState(null);
   const [busy, setBusy] = useState(false);
 
   // *** FUNCTIONS/HANDLERS ***
   const load = async (method = "GET") => {
-    const response = await fetch("/api/booking/calendar-feed", { method });
+    const response = await fetch(`/api/booking/calendar-feed?kind=${kind}`, {
+      method,
+    });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) {
       throw new Error(data.error?.message || "Kalender-Link nicht verfügbar");
@@ -23,7 +36,8 @@ export default function CalendarFeed() {
 
   useEffect(() => {
     load().catch((error) => toast.error(error.message));
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind]);
 
   const handleCopy = async () => {
     try {
@@ -57,10 +71,9 @@ export default function CalendarFeed() {
 
   return (
     <section className="settings-section">
-      <h3 className="settings-section-title">Kalender-Abo</h3>
+      <h3 className="settings-section-title">{FEEDS[kind].title}</h3>
       <p className="settings-hint">
-        Alle Shows als Kalender-Abo. Neue und geänderte Shows erscheinen
-        automatisch. Der Link ist persönlich – nicht weitergeben.
+        {FEEDS[kind].hint} Der Link ist persönlich – nicht weitergeben.
       </p>
       {url ? (
         <>
@@ -69,7 +82,7 @@ export default function CalendarFeed() {
             className="settings-calendar-url"
             value={url}
             readOnly
-            aria-label="Kalender-Link"
+            aria-label={`${FEEDS[kind].title} Link`}
             onFocus={(e) => e.target.select()}
           />
           <div className="settings-calendar-actions">

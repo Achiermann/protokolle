@@ -186,7 +186,8 @@ export default function Settings() {
         </section>
       )}
 
-      {workspace && <CalendarFeed key={workspace.id} />}
+      {workspace && <CalendarFeed key={`${workspace.id}-shows`} kind="shows" />}
+      {workspace && <CalendarFeed key={`${workspace.id}-todos`} kind="todos" />}
 
       {isAdminRole(role) && <MembersList />}
 
