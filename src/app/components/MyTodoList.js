@@ -167,18 +167,22 @@ export default function MyTodoList() {
               )}
             </td>
             <td>
-              <span className="todo-list-item-title">{todo.title}</span>
+              <span className="todo-list-item-title todo-list-item-nowrap">
+                {todo.title}
+              </span>
             </td>
             <td>
-              <div className="todo-list-item-date">{todo.workspace_name}</div>
+              <div className="todo-list-item-title todo-list-item-nowrap">
+                {todo.workspace_name}
+              </div>
             </td>
             <td>
-              <div className="todo-list-item-date">
+              <div className="todo-list-item-title todo-list-item-nowrap">
                 {formatDate(todo.date_created)}
               </div>
             </td>
             <td>
-              <div className="todo-list-item-date">
+              <div className="todo-list-item-title todo-list-item-nowrap">
                 {todo.scheduled ? formatDate(todo.scheduled) : "-"}
               </div>
             </td>

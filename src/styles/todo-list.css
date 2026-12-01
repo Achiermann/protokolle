@@ -48,19 +48,26 @@
   padding: 0.375rem var(--space-4);
 }
 
-/* Meine ToDos: ToDo (2) takes the spare width; Workspace, Datum, Geplant are
-   fixed. Resets the Für/Thema widths of the workspace list. */
+/* Meine ToDos: Workspace, Datum, Geplant hug their content (width 1% under
+   auto layout); ToDo gets everything else and never wraps. Resets the
+   fixed Für/Thema widths of the workspace list. */
+.todo-list-table-mine {
+  table-layout: auto;
+}
+
 .todo-list-table-mine th:nth-child(2) {
   width: auto;
 }
 
-.todo-list-table-mine th:nth-child(3) {
-  width: 10rem;
-}
-
+.todo-list-table-mine th:nth-child(3),
 .todo-list-table-mine th:nth-child(4),
 .todo-list-table-mine th:nth-child(5) {
-  width: 7.5rem;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.todo-list-item-nowrap {
+  white-space: nowrap;
 }
 
 .todo-list-table-row td {
