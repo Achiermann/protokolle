@@ -13,6 +13,8 @@ const ALL = "ALL";
 // Rows rendered at once; "Weitere anzeigen" adds the next batch. Thousands
 // of table rows at once make typing in the search sluggish.
 const BATCH = 200;
+// Land filter: these first (Schweiz, Deutschland, Österreich, Grossbritannien).
+const FAVOURITE_COUNTRIES = ["CH", "DE", "AT", "GB"];
 
 const normalize = (s) =>
   String(s ?? "")
@@ -61,20 +63,22 @@ const COLUMNS = [
   { key: "function", label: "Funktion", value: (p) => p.function },
   {
     key: "job_title",
-    label: "Genaue Bezeichnung",
+    label: "Bezeichnung",
     value: (p) => p.job_title,
   },
   { key: "industry", label: "Branche", value: (p) => p.industry },
   { key: "relation", label: "Bezug", value: (p) => p.relation },
+  // BK = Bezugskontakt (who in the band knows the person).
   {
     key: "contact_person",
-    label: "Bezugskontakt",
+    label: "BK",
+    title: "Bezugskontakt",
     value: (p) => p.contact_person,
   },
   {
     key: "country",
     label: "Land",
-    value: (p) => personaCountryName(p.country),
+    value: (p) => p.country,
   },
   { key: "district", label: "Stadtgebiet", value: (p) => p.district },
   { key: "city", label: "Ort", value: (p) => p.city },
@@ -120,11 +124,17 @@ export default function BookingPersonas() {
   const [toolbarHeight, setToolbarHeight] = useState(0);
 
   // Filter options from the data: countries by name, lists by name.
+  // Favourites on top in fixed order, the rest alphabetically below a line.
   const countryOptions = useMemo(() => {
-    const codes = [...new Set(personas.map((p) => p.country).filter(Boolean))];
-    return codes
-      .map((code) => ({ code, name: personaCountryName(code) }))
-      .sort((a, b) => a.name.localeCompare(b.name, "de-CH"));
+    const codes = new Set(personas.map((p) => p.country).filter(Boolean));
+    const toOption = (code) => ({ code, name: personaCountryName(code) });
+    return {
+      favourites: FAVOURITE_COUNTRIES.map(toOption),
+      others: [...codes]
+        .filter((code) => !FAVOURITE_COUNTRIES.includes(code))
+        .map(toOption)
+        .sort((a, b) => a.name.localeCompare(b.name, "de-CH")),
+    };
   }, [personas]);
   const sourceOptions = useMemo(
     () =>
@@ -241,7 +251,9 @@ export default function BookingPersonas() {
       case "name":
         return p.name || "–";
       case "country":
-        return p.country && personaCountryName(p.country);
+        return p.country;
+      case "relation":
+        return p.relation === "Professionell" ? "Prof." : p.relation;
       case "website":
         return (
           p.website && (
@@ -342,7 +354,13 @@ export default function BookingPersonas() {
               }}
             >
               <option value={ALL}>Alle Länder</option>
-              {countryOptions.map((c) => (
+              {countryOptions.favourites.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+              <option disabled>──────────</option>
+              {countryOptions.others.map((c) => (
                 <option key={c.code} value={c.code}>
                   {c.name}
                 </option>
@@ -416,7 +434,8 @@ export default function BookingPersonas() {
                 {COLUMNS.map((c) => (
                   <th
                     key={c.key}
-                    className="entry-list-table-th-sortable"
+                    className={`entry-list-table-th-sortable booking-persona-col-${c.key}`}
+                    title={c.title}
                     aria-sort={
                       sortBy === c.key
                         ? sortDir === "asc"
@@ -454,13 +473,19 @@ export default function BookingPersonas() {
                     {COLUMNS.map((c) => (
                       <td
                         key={c.key}
-                        className={
-                          c.key === "name" ? "booking-venue-name" : undefined
+                        className={`booking-persona-col-${c.key}${c.key === "name" ? " booking-venue-name" : ""}`}
+                        // Cut-off or abbreviated text: the full value on hover.
+                        title={
+                          c.key === "country"
+                            ? personaCountryName(p.country) || undefined
+                            : p[c.key] || undefined
                         }
-                        // Cut-off text: the full value on hover.
-                        title={p[c.key] || undefined}
                       >
-                        {renderCell(c.key, p)}
+                        {/* The div cuts off: max-width on a table cell
+                            itself is not reliable across browsers. */}
+                        <div className="booking-persona-cell">
+                          {renderCell(c.key, p)}
+                        </div>
                       </td>
                     ))}
                     <td className="booking-venue-filler" aria-hidden="true" />

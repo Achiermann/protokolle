@@ -91,7 +91,7 @@ export default function PersonaDetail({ persona, onDeleted }) {
   );
 
   return (
-    <div className="booking-sheet booking-venue-detail">
+    <div className="booking-sheet booking-venue-detail booking-persona-detail">
       <h2 className="booking-venue-detail-name">
         <EditableField
           value={persona.name}
@@ -119,7 +119,7 @@ export default function PersonaDetail({ persona, onDeleted }) {
           {field("Agentur / Act", "agency")}
           {field("Branche", "industry")}
           {field("Funktion", "function")}
-          {field("Genaue Bezeichnung", "job_title")}
+          {field("Bezeichnung", "job_title")}
         </dl>
       </section>
 
@@ -130,7 +130,7 @@ export default function PersonaDetail({ persona, onDeleted }) {
             onSave: handleCountry,
             display: (v) => v && `${personaCountryName(v)} (${v})`,
           })}
-          {field("Kanton / Bundesland", "region")}
+          {field("Kanton / BL", "region")}
           {field("Stadtgebiet", "district")}
           {field("Ort", "city")}
         </dl>

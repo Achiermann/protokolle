@@ -1177,53 +1177,63 @@
 }
 
 /* Every list row one line high: long values end in "…" (full text on
-   hover and in the card). The detail card underneath wraps normally. */
+   hover and in the card). The detail card underneath wraps normally.
+   Widths per column, narrow ones sized to their header word ("Bezug",
+   "BK", "Land"); Bezeichnung about as wide as "Schlagzeugerin", BK as
+   "Schlagzeug". */
 .booking-personas-table .booking-venue-row td {
-  max-width: 14rem;
   white-space: nowrap;
+}
+
+.booking-persona-cell {
+  max-width: 14rem;
   overflow: hidden;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.booking-personas-more {
-  display: flex;
-  justify-content: center;
-  margin: var(--space-3) 0;
+.booking-persona-col-agency .booking-persona-cell,
+.booking-persona-col-function .booking-persona-cell,
+.booking-persona-col-industry .booking-persona-cell,
+.booking-persona-col-district .booking-persona-cell,
+.booking-persona-col-city .booking-persona-cell {
+  max-width: 9rem;
 }
 
-.booking-persona-delete {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  font-size: 0.8125rem;
+.booking-persona-col-job_title .booking-persona-cell {
+  max-width: 8.5rem;
 }
 
-.booking-persona-delete .member-toggle {
-  display: inline-flex;
-  align-items: center;
+.booking-persona-col-contact_person .booking-persona-cell {
+  max-width: 5.5rem;
+}
+
+.booking-persona-col-relation .booking-persona-cell,
+.booking-persona-col-country .booking-persona-cell {
+  max-width: 3.25rem;
+}
+
+.booking-personas-table th {
+  white-space: nowrap;
+}
+
+/* Persona card: Kontakt · Arbeit · Standort · Infos tighter, so all four
+   fit side by side. */
+.booking-persona-detail {
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 19rem));
+  gap: var(--space-4) var(--space-5);
+  padding-top: var(--space-4);
+}
+
+.booking-persona-detail .booking-card-title {
+  margin-bottom: var(--space-2);
+}
+
+.booking-persona-detail .booking-facts {
   gap: var(--space-1);
 }
 
-/* Persona: title · search · Neue Persona in one row of the sticky toolbar. */
-.booking-personas-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
-}
-
-.booking-personas-header .booking-personas-search {
-  flex: 1 1 14rem;
-  max-width: 28rem;
-}
-
-.main-content .booking-personas-search input {
-  font-size: 0.9375rem;
-  padding: var(--space-2) var(--space-3);
-}
-
-/* Without the search the filter row starts on the left. */
-.booking-personas-actions {
-  justify-content: flex-start;
+.main-content .booking-persona-detail .booking-fact {
+  grid-template-columns: 6.5rem minmax(0, 1fr);
+  gap: var(--space-2);
 }
