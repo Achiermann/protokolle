@@ -35,40 +35,6 @@
   border-color: var(--color-line);
 }
 
-/* p / f / b in their app colour (tokens in main.css). The open app's button
-   is the strongest shade with a thin dark ring. Dashboard stays grey. */
-.app-switcher-button.app-color-p {
-  --app-btn: var(--app-p-btn);
-  --app-btn-hover: var(--app-p-btn-hover);
-  --app-btn-active: var(--app-p-btn-active);
-}
-.app-switcher-button.app-color-f {
-  --app-btn: var(--app-f-btn);
-  --app-btn-hover: var(--app-f-btn-hover);
-  --app-btn-active: var(--app-f-btn-active);
-}
-.app-switcher-button.app-color-b {
-  --app-btn: var(--app-b-btn);
-  --app-btn-hover: var(--app-b-btn-hover);
-  --app-btn-active: var(--app-b-btn-active);
-}
-
-.app-switcher-button[class*="app-color-"] {
-  background-color: var(--app-btn);
-  color: var(--color-text);
-}
-
-.app-switcher-button[class*="app-color-"]:hover {
-  background-color: var(--app-btn-hover);
-  color: var(--color-text);
-}
-
-.app-switcher-button[class*="app-color-"].active {
-  background-color: var(--app-btn-active);
-  color: var(--color-text);
-  box-shadow: inset 0 0 0 1.5px var(--color-line);
-}
-
 /* *** MOBILE *** */
 @media (max-width: 768px) {
   .app-switcher {

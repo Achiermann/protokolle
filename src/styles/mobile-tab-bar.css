@@ -81,36 +81,6 @@
     color: var(--color-on-strong);
   }
 
-  /* p / f / b in their app colour, as in the desktop AppSwitcher. */
-  .mobile-tab-app.app-color-p,
-  .mobile-tab-app-current.app-color-p {
-    --app-btn: var(--app-p-btn);
-    --app-btn-active: var(--app-p-btn-active);
-  }
-  .mobile-tab-app.app-color-f,
-  .mobile-tab-app-current.app-color-f {
-    --app-btn: var(--app-f-btn);
-    --app-btn-active: var(--app-f-btn-active);
-  }
-  .mobile-tab-app.app-color-b,
-  .mobile-tab-app-current.app-color-b {
-    --app-btn: var(--app-b-btn);
-    --app-btn-active: var(--app-b-btn-active);
-  }
-
-  .mobile-tab-app[class*="app-color-"],
-  .mobile-tab-app-current[class*="app-color-"] {
-    background-color: var(--app-btn);
-    color: var(--color-text);
-  }
-
-  .mobile-tab-app[class*="app-color-"].active,
-  .mobile-tab-app-current[class*="app-color-"].active {
-    background-color: var(--app-btn-active);
-    color: var(--color-text);
-    box-shadow: inset 0 0 0 1.5px var(--color-line);
-  }
-
   /* The bar replaces the top-right p/f/b switcher on phones. */
   .app-switcher {
     display: none;

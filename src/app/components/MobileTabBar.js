@@ -89,7 +89,7 @@ export default function MobileTabBar({
                   role="menuitem"
                   title={app.title}
                   aria-label={app.title}
-                  className={`mobile-tab-app ${app.key !== "d" ? `app-color-${app.key}` : ""} ${app.key === activeApp ? "active" : ""}`}
+                  className={`mobile-tab-app ${app.key === activeApp ? "active" : ""}`}
                   onClick={() => handlePickApp(app.key)}
                 >
                   {appLabel(app.key)}
@@ -99,7 +99,7 @@ export default function MobileTabBar({
           )}
           <button
             type="button"
-            className={`mobile-tab-button mobile-tab-app-current ${activeApp !== "d" ? `app-color-${activeApp}` : ""} ${appsOpen ? "active" : ""}`}
+            className={`mobile-tab-button mobile-tab-app-current ${appsOpen ? "active" : ""}`}
             aria-label="App wechseln"
             aria-haspopup="menu"
             aria-expanded={appsOpen}
