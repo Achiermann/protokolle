@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Check } from "lucide-react";
+import { Bell, CalendarClock, Check, ListTodo } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTodosStore } from "../stores/useTodosStore";
 import DateInput from "./DateInput";
@@ -244,6 +244,7 @@ export default function Dashboard({ onOpenMessage }) {
           {/* *** AKTUELL *** */}
           <section className="dashboard-card">
             <h3 className="dashboard-card-title">
+              <CalendarClock size={18} className="dashboard-card-icon" />
               Aktuell
               <span className="dashboard-card-hint">nächste 7 Tage</span>
             </h3>
@@ -298,6 +299,7 @@ export default function Dashboard({ onOpenMessage }) {
           {/* *** MEINE TODOS *** */}
           <section className="dashboard-card">
             <h3 className="dashboard-card-title">
+              <ListTodo size={18} className="dashboard-card-icon" />
               Meine ToDos
               <span className="dashboard-count">{todos.length}</span>
             </h3>
@@ -384,6 +386,7 @@ export default function Dashboard({ onOpenMessage }) {
           {/* *** NEUE MITTEILUNGEN *** */}
           <section className="dashboard-card">
             <h3 className="dashboard-card-title">
+              <Bell size={18} className="dashboard-card-icon" />
               Neue Mitteilungen
               <span className="dashboard-count">{messages.length}</span>
             </h3>

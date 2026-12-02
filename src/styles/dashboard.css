@@ -23,15 +23,18 @@
   min-width: 0;
 }
 
+/* Icon · Titel · Anzahl, no rule underneath. */
 .dashboard-card-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: var(--space-2);
   font-size: 1rem;
   font-weight: 600;
-  padding-bottom: var(--space-2);
   margin-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard-card-icon {
+  flex-shrink: 0;
 }
 
 .dashboard-count {
@@ -99,13 +102,16 @@
 }
 
 /* Neue Mitteilungen: full width, the Mitteilung column takes what is left
-   and clips its single line with "…". All in Helvetica. */
+   and clips its single line with "…". */
 .dashboard-table-messages {
   width: 100%;
 }
 
-.main-content .dashboard-table-messages,
-.main-content .dashboard-table-messages * {
+/* Every Dashboard table (Aktuell, Meine ToDos, Neue Mitteilungen) and the
+   card titles in Helvetica — headers and cells alike. */
+.main-content .dashboard-card-title,
+.main-content .dashboard-table,
+.main-content .dashboard-table * {
   font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
 }
 
