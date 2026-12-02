@@ -74,9 +74,20 @@
   border-bottom: none;
 }
 
+/* Same box as the ToDo list; overrides the global `input { width: 100% }`,
+   which would otherwise squeeze the title to nothing. */
 .dashboard-todo input[type="checkbox"] {
-  margin-top: 0.2rem;
-  flex-shrink: 0;
+  appearance: none;
+  -webkit-appearance: none;
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  margin-top: 0.15rem;
+  padding: 0;
+  border: 2px solid var(--color-text);
+  border-radius: 0;
+  background-color: var(--color-bg);
+  cursor: pointer;
 }
 
 .dashboard-item-main {
