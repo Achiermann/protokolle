@@ -165,6 +165,13 @@ export const useBookingStore = create((set, get) => ({
     set((state) => ({ shows: state.shows.filter((s) => s.id !== id) }));
   },
 
+  // Venues / Festivals "+ Neu": fields = { name, country, city, kind, … }.
+  createVenue: async (fields) => {
+    const data = await request("/api/booking/venues", "POST", fields);
+    set((state) => ({ venues: [...state.venues, data.item] }));
+    return data.item;
+  },
+
   deleteVenue: async (id) => {
     await request(`/api/booking/venues/${id}`, "DELETE");
     set((state) => ({ venues: state.venues.filter((v) => v.id !== id) }));

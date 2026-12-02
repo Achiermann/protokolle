@@ -21,7 +21,10 @@ const multilineView = (text) =>
 // venue, each value click-to-edit (the Venues list is admin-only). The
 // project-specific "Feedback / Info" (notes) and the old Mailverlauf
 // (history) are deliberately left out.
-export default function VenueDetail({ venue }) {
+// With `onChange` the card edits a draft instead (Venues / Festivals "+ Neu"):
+// every change goes to onChange(updates), nothing is saved, and the
+// Projekte section is left out.
+export default function VenueDetail({ venue, onChange }) {
   const updateVenue = useBookingStore((state) => state.updateVenue);
   const projects = useBookingStore((state) => state.projects);
   const shows = useBookingStore((state) => state.shows);
@@ -46,7 +49,12 @@ export default function VenueDetail({ venue }) {
   );
 
   // *** FUNCTIONS/HANDLERS ***
+  const isDraft = Boolean(onChange);
   const update = async (updates) => {
+    if (isDraft) {
+      onChange(updates);
+      return;
+    }
     try {
       await updateVenue(venue.id, updates);
     } catch (error) {
@@ -101,7 +109,12 @@ export default function VenueDetail({ venue }) {
   return (
     <div className="booking-sheet booking-venue-detail">
       <h2 className="booking-venue-detail-name">
-        <EditableField value={venue.name} label="Name" onSave={handleName} />
+        <EditableField
+          value={venue.name}
+          label="Name"
+          placeholder={isDraft ? "Name eingeben" : undefined}
+          onSave={handleName}
+        />
       </h2>
 
       <section>
@@ -148,30 +161,32 @@ export default function VenueDetail({ venue }) {
         </dl>
       </section>
 
-      <section>
-        <h3 className="booking-card-title">Projekte</h3>
-        {venueProjects.length === 0 ? (
-          <p className="booking-muted booking-venue-detail-empty">
-            In noch keinem Projekt.
-          </p>
-        ) : (
-          <ul className="booking-venue-detail-projects">
-            {venueProjects.map(({ project, selected, dates }) => (
-              <li key={project.id}>
-                <span className="booking-venue-detail-project">
-                  {project.name}
-                </span>
-                {dates.length > 0 && (
-                  <span> · {dates.map((d) => formatDate(d)).join(", ")}</span>
-                )}
-                {selected && dates.length === 0 && (
-                  <span className="booking-muted"> · in der Auswahl</span>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {!isDraft && (
+        <section>
+          <h3 className="booking-card-title">Projekte</h3>
+          {venueProjects.length === 0 ? (
+            <p className="booking-muted booking-venue-detail-empty">
+              In noch keinem Projekt.
+            </p>
+          ) : (
+            <ul className="booking-venue-detail-projects">
+              {venueProjects.map(({ project, selected, dates }) => (
+                <li key={project.id}>
+                  <span className="booking-venue-detail-project">
+                    {project.name}
+                  </span>
+                  {dates.length > 0 && (
+                    <span> · {dates.map((d) => formatDate(d)).join(", ")}</span>
+                  )}
+                  {selected && dates.length === 0 && (
+                    <span className="booking-muted"> · in der Auswahl</span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       <section>
         <h3 className="booking-card-title">Infos</h3>

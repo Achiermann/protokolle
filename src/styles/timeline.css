@@ -337,13 +337,14 @@
 .timeline-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.875rem;
+  font-size: 1rem;
 }
 
 /* Header divider, same weight and colour as the entry-list and todo-list
    tables; the body rows keep the softer line. */
 .timeline-table th {
   padding: var(--space-2) var(--space-3);
+  font-size: 1rem;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -391,7 +392,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  font-size: 0.8rem;
+  font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-muted);
 }

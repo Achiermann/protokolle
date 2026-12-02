@@ -9,11 +9,14 @@ import {
   Mail,
   MapPin,
   Phone,
+  Plus,
   Search,
+  Trash,
   X,
 } from "lucide-react";
 import { useBookingStore } from "../../stores/useBookingStore";
 import {
+  DEFAULT_VENUE_COUNTRY,
   VENUE_KINDS,
   countryName,
   regionLabel,
@@ -148,6 +151,8 @@ export default function BookingVenues() {
   const loaded = useBookingStore((state) => state.loaded);
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
   const updateVenue = useBookingStore((state) => state.updateVenue);
+  const createVenue = useBookingStore((state) => state.createVenue);
+  const deleteVenue = useBookingStore((state) => state.deleteVenue);
 
   const toggleRelevant = async (venue) => {
     try {
@@ -167,6 +172,10 @@ export default function BookingVenues() {
   // Off: only relevant venues. On: the irrelevant ones (Relevant ✗) too.
   const [showIrrelevant, setShowIrrelevant] = useState(false);
   const [search, setSearch] = useState("");
+  // "+ Neue Venue / Neues Festival": the unsaved venue, edited in the same
+  // card as an opened row; null while closed.
+  const [draft, setDraft] = useState(null);
+  const [saving, setSaving] = useState(false);
   // The column header sticks right under the (sticky) toolbar, whose height
   // changes with wrapping country tabs — so it is measured.
   const toolbarRef = useRef(null);
@@ -273,6 +282,59 @@ export default function BookingVenues() {
     } else {
       setSortBy(key);
       setSortDir("asc");
+    }
+  };
+
+  const startDraft = () => {
+    setDraft({
+      kind,
+      country: country === ALL ? DEFAULT_VENUE_COUNTRY : country,
+      relevant: true,
+    });
+    setOpenId(null);
+  };
+
+  // Name, Land and Stadt are required; empty fields are simply not sent.
+  const handleSaveDraft = async () => {
+    const missing = [
+      ["name", "Name"],
+      ["country", "Land"],
+      ["city", "Stadt"],
+    ]
+      .filter(([key]) => !String(draft[key] ?? "").trim())
+      .map(([, label]) => label);
+    if (missing.length > 0) {
+      toast.error(`Bitte ausfüllen: ${missing.join(", ")}`);
+      return;
+    }
+    const fields = Object.fromEntries(
+      Object.entries(draft).filter(([, v]) => v !== null && v !== ""),
+    );
+    setSaving(true);
+    try {
+      const item = await createVenue(fields);
+      setDraft(null);
+      // Make sure the new row is visible and opened.
+      setKind(item.kind || "venue");
+      if (country !== ALL && country !== item.country) setCountry(ALL);
+      setSearch("");
+      setOpenId(item.id);
+      toast.success(`${item.name} gespeichert`);
+    } catch (error) {
+      toast.error(error.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (venue) => {
+    if (!confirm(`«${venue.name}» wirklich löschen?`)) return;
+    try {
+      await deleteVenue(venue.id);
+      if (openId === venue.id) setOpenId(null);
+      toast.success(`${venue.name} gelöscht`);
+    } catch (error) {
+      toast.error(error.message);
     }
   };
 
@@ -442,6 +504,7 @@ export default function BookingVenues() {
               onClick={() => {
                 setKind(k.key);
                 setOpenId(null);
+                setDraft((d) => d && { ...d, kind: k.key });
               }}
             >
               {k.label}
@@ -474,33 +537,78 @@ export default function BookingVenues() {
 
       {loading && !loaded && <p>Venues werden geladen...</p>}
 
-      {loaded && venues.length === 0 && (
-        <div className="entry-list-empty">
-          <p>Noch keine Venues in diesem Workspace.</p>
+      {loaded && (
+        <div className="booking-venues-actions">
+          {venues.length > 0 && (
+            <label className="booking-venues-search">
+              <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+              <input
+                type="search"
+                value={search}
+                placeholder="Suchen: Name, Stadt, Region, Kontakt …"
+                aria-label={`${kindInfo.label} durchsuchen`}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => e.key === "Escape" && setSearch("")}
+              />
+            </label>
+          )}
+          <div className="booking-venues-buttons">
+            {venues.length > 0 && (
+              <button
+                type="button"
+                aria-pressed={showIrrelevant}
+                className={`member-toggle ${showIrrelevant ? "member-toggle-selected" : ""}`}
+                onClick={() => setShowIrrelevant(!showIrrelevant)}
+              >
+                Irrelevante zeigen
+              </button>
+            )}
+            <button
+              type="button"
+              className="secondary booking-add-button"
+              onClick={startDraft}
+              disabled={Boolean(draft)}
+            >
+              <Plus size={14} />
+              {kind === "festival" ? "Neues Festival" : "Neue Venue"}
+            </button>
+          </div>
         </div>
       )}
 
-      {loaded && venues.length > 0 && (
-        <div className="booking-venues-actions">
-          <label className="booking-venues-search">
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-            <input
-              type="search"
-              value={search}
-              placeholder="Suchen: Name, Stadt, Region, Kontakt …"
-              aria-label={`${kindInfo.label} durchsuchen`}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Escape" && setSearch("")}
-            />
-          </label>
-          <button
-            type="button"
-            aria-pressed={showIrrelevant}
-            className={`member-toggle ${showIrrelevant ? "member-toggle-selected" : ""}`}
-            onClick={() => setShowIrrelevant(!showIrrelevant)}
-          >
-            Irrelevante zeigen
-          </button>
+      {draft && (
+        <div className="booking-venue-new">
+          <VenueDetail
+            venue={draft}
+            onChange={(updates) => setDraft((d) => ({ ...d, ...updates }))}
+          />
+          <div className="booking-venue-new-actions">
+            <span className="booking-muted">
+              Pflichtfelder: Name, Land, Stadt
+            </span>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setDraft(null)}
+              disabled={saving}
+            >
+              Abbrechen
+            </button>
+            <button
+              type="button"
+              className="primary"
+              onClick={handleSaveDraft}
+              disabled={saving}
+            >
+              {saving ? "Wird gespeichert…" : "Speichern"}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {loaded && venues.length === 0 && !draft && (
+        <div className="entry-list-empty">
+          <p>Noch keine Venues in diesem Workspace.</p>
         </div>
       )}
 
@@ -549,6 +657,7 @@ export default function BookingVenues() {
                   </th>
                 ))}
                 <th className="booking-venue-filler" aria-hidden="true" />
+                <th className="booking-venue-delete" aria-label="Löschen" />
               </tr>
             </thead>
             <tbody>
@@ -578,10 +687,21 @@ export default function BookingVenues() {
                       </td>
                     ))}
                     <td className="booking-venue-filler" aria-hidden="true" />
+                    <td className="booking-venue-delete">
+                      <button
+                        type="button"
+                        className="booking-presence booking-select-toggle"
+                        title={`${venue.name} löschen`}
+                        aria-label={`${venue.name} löschen`}
+                        onClick={() => handleDelete(venue)}
+                      >
+                        <Trash {...PRESENT_ICON} />
+                      </button>
+                    </td>
                   </tr>
                   {openId === venue.id && (
                     <tr className="booking-venue-detail-row">
-                      <td colSpan={columns.length + 1}>
+                      <td colSpan={columns.length + 2}>
                         <VenueDetail venue={venue} />
                       </td>
                     </tr>

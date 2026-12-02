@@ -327,8 +327,8 @@
 }
 
 .grouped-list-traktanden-date {
-  font-size: 0.875rem;
-  color: var(--color-muted);
+  font-size: 1rem;
+  color: var(--color-text);
   white-space: nowrap;
 }
 
@@ -340,8 +340,9 @@
 }
 
 .entry-list-item-date {
-  font-size: 0.875rem;
-  color: var(--color-muted);
+  font-size: 1rem;
+  font-weight: 400;
+  color: var(--color-text);
   white-space: nowrap;
 }
 
@@ -761,7 +762,8 @@
     font-size: 0.8125rem;
   }
 
-  .entry-list-item-title {
+  .entry-list-item-title,
+  .entry-list-item-date {
     font-size: 0.875rem;
   }
 
@@ -875,9 +877,12 @@
 
 /* Traktandum titles in Inter. Only the title text itself: the appended spans
    (Erläuterung, "erstellt von …") still match `.main-content *` and stay in
-   the content font. */
+   the content font. Dates and counts (Datum, Geplant, Anzahl) share the
+   title's face, size and colour. */
 .main-content .entry-list-open-item-title,
 .main-content .entry-list-item-title,
+.main-content .entry-list-item-date,
+.main-content .grouped-list-traktanden-date,
 .main-content .grouped-list-traktanden-title {
   font-family:
     "Inter",

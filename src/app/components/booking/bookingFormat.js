@@ -255,3 +255,17 @@ export const splitInTwo = (text) => {
   };
   return [trim(lines.slice(0, cut)), trim(lines.slice(cut))];
 };
+
+// The empty "Neue Venue" a new gig gets — still untouched and used by no
+// other show than `showId`, so it can go when that show is deleted or moves
+// to another venue.
+export const isUnusedPlaceholder = (venue, shows, showId) =>
+  Boolean(venue) &&
+  venue.name === NEW_VENUE_NAME &&
+  !venue.city &&
+  !venue.address &&
+  !venue.contact_name &&
+  !venue.contact_email &&
+  !venue.tech_specs &&
+  !venue.notes &&
+  !shows.some((s) => s.venue_id === venue.id && s.id !== showId);

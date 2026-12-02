@@ -18,6 +18,7 @@ import {
   Phone,
   Plus,
   Send,
+  Trash,
   X,
 } from "lucide-react";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
@@ -32,7 +33,12 @@ import NoteClip from "./NoteClip";
 import MailoutPanel from "./MailoutPanel";
 import { useMailoutStore } from "../../stores/useMailoutStore";
 import DatePicker from "../DatePicker";
-import { formatDate, showTabLabel, showTitle } from "./bookingFormat";
+import {
+  formatDate,
+  isUnusedPlaceholder,
+  showTabLabel,
+  showTitle,
+} from "./bookingFormat";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 
@@ -142,6 +148,8 @@ export default function BookingProjects({
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
   const createProject = useBookingStore((state) => state.createProject);
   const createShow = useBookingStore((state) => state.createShow);
+  const deleteShow = useBookingStore((state) => state.deleteShow);
+  const deleteVenue = useBookingStore((state) => state.deleteVenue);
   const updateShow = useBookingStore((state) => state.updateShow);
   const setProjectSelectedVenues = useBookingStore(
     (state) => state.setProjectSelectedVenues,
@@ -526,10 +534,30 @@ export default function BookingProjects({
     try {
       const item = await createShow(project.id, date);
       setSelectedShowId(item.id);
+      // Projekte › Shows: unfold the new show's card right away.
+      setOpenShowId(item.id);
     } catch (error) {
       toast.error(error.message);
     } finally {
       setCreating(false);
+    }
+  };
+
+  // Projekte › Shows: delete a show (and its untouched placeholder venue).
+  const handleDeleteShow = async (show, venue) => {
+    const label = [formatDate(show.show_date), showTitle(show, venue)]
+      .filter(Boolean)
+      .join(" · ");
+    if (!confirm(`Show «${label}» wirklich löschen?`)) return;
+    try {
+      await deleteShow(show.id);
+      if (isUnusedPlaceholder(venue, shows, show.id)) {
+        await deleteVenue(venue.id);
+      }
+      if (openShowId === show.id) setOpenShowId(null);
+      if (selectedShowId === show.id) setSelectedShowId(null);
+    } catch (error) {
+      toast.error(error.message);
     }
   };
 
@@ -730,6 +758,12 @@ export default function BookingProjects({
                     {isSelectionView && <th>Status</th>}
                     {isSelectionView && (
                       <th className="booking-venue-note">Feedback</th>
+                    )}
+                    {isIntern && isSelectionView && (
+                      <th
+                        className="booking-venue-delete"
+                        aria-label="Aus der Auswahl nehmen"
+                      />
                     )}
                   </tr>
                 </thead>
@@ -979,6 +1013,21 @@ export default function BookingProjects({
                               </NoteClip>
                             </td>
                           )}
+                          {isIntern && isSelectionView && (
+                            <td className="booking-venue-delete">
+                              {/* Back to Alle Clubs (✗ there); Status and
+                                  Feedback are kept for a later re-pick. */}
+                              <button
+                                type="button"
+                                className="booking-presence booking-select-toggle"
+                                title="Aus der Auswahl nehmen"
+                                aria-label={`${v.name} aus der Auswahl nehmen`}
+                                onClick={() => handleToggleVenue(v.id)}
+                              >
+                                <X size={15} strokeWidth={1.5} />
+                              </button>
+                            </td>
+                          )}
                         </tr>
                         {expanded && (
                           <tr className="booking-venue-detail-row">
@@ -1079,6 +1128,20 @@ export default function BookingProjects({
           </>
         ))}
 
+      {project && tab?.key === "shows" && isIntern && (
+        <div className="booking-shows-add">
+          <button
+            type="button"
+            className="secondary booking-add-button"
+            onClick={handleNewGig}
+            disabled={creating}
+          >
+            <Plus size={14} />
+            Neue Show
+          </button>
+        </div>
+      )}
+
       {project && tab?.key === "shows" && projectShows.length === 0 && (
         <div className="entry-list-empty">
           <p>Dieses Projekt hat noch keine Shows.</p>
@@ -1096,6 +1159,9 @@ export default function BookingProjects({
                 <th>Datum</th>
                 <th>Venue</th>
                 <th>Stadt</th>
+                {isIntern && (
+                  <th className="booking-shows-delete" aria-label="Löschen" />
+                )}
               </tr>
             </thead>
             <tbody>
@@ -1131,10 +1197,25 @@ export default function BookingProjects({
                       </td>
                       <td>{showTitle(show, venue) || "–"}</td>
                       <td>{venue?.city || "–"}</td>
+                      {isIntern && (
+                        <td className="booking-shows-delete">
+                          <button
+                            type="button"
+                            title="Show löschen"
+                            aria-label="Show löschen"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteShow(show, venue);
+                            }}
+                          >
+                            <Trash size={15} strokeWidth={1.5} />
+                          </button>
+                        </td>
+                      )}
                     </tr>
                     {open && (
                       <tr className="booking-shows-detail-row">
-                        <td colSpan={4}>
+                        <td colSpan={isIntern ? 5 : 4}>
                           <ShowCard
                             show={show}
                             venue={venue}

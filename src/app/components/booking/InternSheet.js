@@ -7,7 +7,6 @@ import { useBookingStore } from "../../stores/useBookingStore";
 import {
   CHECKLISTS,
   DEFAULT_VENUE_COUNTRY,
-  NEW_VENUE_NAME,
   VENUE_COUNTRIES,
   VENUE_REGIONS,
   regionLabel,
@@ -17,6 +16,7 @@ import {
   formatDateShort,
   fullWidthSections,
   isLongText,
+  isUnusedPlaceholder,
   splitColumns,
   splitLines,
 } from "./bookingFormat";
@@ -184,22 +184,13 @@ export default function InternSheet({
 
   // An untouched placeholder venue (from "+ Neuer Gig") that no gig uses any
   // more is removed, so swapping in an existing venue leaves no clutter.
-  const isUnusedPlaceholder = (v) =>
-    v &&
-    v.name === NEW_VENUE_NAME &&
-    !v.city &&
-    !v.address &&
-    !v.contact_name &&
-    !v.contact_email &&
-    !v.tech_specs &&
-    !v.notes &&
-    !shows.some((s) => s.venue_id === v.id && s.id !== show.id);
+  const isUnused = (v) => isUnusedPlaceholder(v, shows, show.id);
 
   const handleVenueChange = async (venueId) => {
     const previous = venue;
     try {
       await updateShow(show.id, { venue_id: venueId });
-      if (isUnusedPlaceholder(previous)) await deleteVenue(previous.id);
+      if (isUnused(previous)) await deleteVenue(previous.id);
     } catch (error) {
       toast.error(error.message);
     }
@@ -219,7 +210,7 @@ export default function InternSheet({
     if (!confirm("Diesen Gig wirklich löschen?")) return;
     try {
       await deleteShow(show.id);
-      if (isUnusedPlaceholder(venue)) await deleteVenue(venue.id);
+      if (isUnused(venue)) await deleteVenue(venue.id);
       onDeleted?.();
     } catch (error) {
       toast.error(error.message);

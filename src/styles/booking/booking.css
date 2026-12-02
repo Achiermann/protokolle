@@ -1420,3 +1420,91 @@
 .booking-personas-table .booking-persona-icon-col .booking-sort-head {
   justify-content: center;
 }
+
+/* Venues: the empty filler keeps taking the leftover width even though the
+   Löschen column now comes after it; Auswahl: Feedback stretches likewise. */
+.entry-list-table.booking-venues-table .booking-venue-filler,
+.entry-list-table.booking-venues-table .booking-venue-note {
+  width: auto;
+}
+
+/* Trailing Löschen / aus-der-Auswahl column: just the icon, right-aligned. */
+.entry-list-table.booking-venues-table .booking-venue-delete {
+  width: 1%;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.booking-venues-table .booking-venue-delete .booking-select-toggle {
+  color: var(--color-muted);
+}
+
+.booking-venues-table .booking-venue-delete .booking-select-toggle:hover {
+  color: var(--color-text);
+}
+
+/* Venues: Irrelevante zeigen + Neue Venue side by side on the right. */
+.booking-venues-buttons {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+.booking-venues-buttons .booking-add-button {
+  padding: var(--space-1) var(--space-3);
+  font-size: 0.8125rem;
+}
+
+/* Venues "+ Neu": the venue card on its own, framed, with Speichern below. */
+.booking-venue-new {
+  margin-bottom: var(--space-5);
+  padding: 0 var(--space-5) var(--space-4);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius);
+  background-color: var(--color-bg);
+}
+
+.booking-venue-new-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.booking-venue-new-actions .booking-muted {
+  margin-right: auto;
+  font-size: 0.8125rem;
+}
+
+/* Projekte › Shows: "+ Neue Show" above the table, Löschen at row end. */
+.booking-shows-add {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-5);
+}
+
+.booking-shows-add + .booking-shows-card {
+  margin-top: var(--space-3);
+}
+
+.booking-shows-table .booking-shows-delete {
+  width: 1%;
+  text-align: right;
+  vertical-align: middle;
+}
+
+.booking-shows-table .booking-shows-delete button {
+  display: inline-flex;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-muted);
+  cursor: pointer;
+}
+
+.booking-shows-table .booking-shows-delete button:hover {
+  background: transparent;
+  color: var(--color-text);
+}
