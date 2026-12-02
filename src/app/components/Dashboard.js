@@ -22,15 +22,6 @@ const formatDate = (iso) =>
     year: "numeric",
   });
 
-const formatDateTime = (iso) =>
-  new Date(iso).toLocaleString("de-CH", {
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-
 // Dated todos first (soonest on top), then the rest, newest first.
 const compareTodos = (a, b) => {
   if (a.scheduled && b.scheduled) return a.scheduled < b.scheduled ? -1 : 1;
@@ -48,7 +39,6 @@ export default function Dashboard() {
   const changelog = data?.changelog || [];
   const replies = data?.replies || [];
   const upcoming = data?.upcoming || [];
-  const messageCount = changelog.length + replies.length;
 
   // *** FUNCTIONS/HANDLERS ***
   useEffect(() => {
@@ -132,6 +122,31 @@ export default function Dashboard() {
       (d) => ({ ...d, replies: [reply, ...d.replies] }),
     );
 
+  // Changelog comments and Booking replies in one list, newest first. The
+  // text is one line (clipped with … in the table; full text on hover).
+  const messages = [
+    ...changelog.map((comment) => ({
+      key: `c:${comment.id}`,
+      at: comment.created_at,
+      workspace_name: comment.workspace_name,
+      kind: "Changelog",
+      text: `${[comment.vorgang_name, comment.created_by_name]
+        .filter(Boolean)
+        .join(" · ")}: ${comment.body}`.replace(/\s+/g, " "),
+      onRead: () => handleCommentRead(comment),
+    })),
+    ...replies.map((reply) => ({
+      key: `r:${replyKey(reply)}`,
+      at: reply.reply_at,
+      workspace_name: reply.workspace_name,
+      kind: "Booking-Antwort",
+      text: `${reply.venue_name}${reply.venue_city ? ` ${reply.venue_city}` : ""}: ${
+        reply.reply_text || reply.reply_subject || ""
+      }`.replace(/\s+/g, " "),
+      onRead: () => handleReplyRead(reply),
+    })),
+  ].sort((a, b) => (a.at < b.at ? 1 : -1));
+
   return (
     <div className="dashboard">
       <h2 className="section-title dashboard-title">Dashboard</h2>
@@ -140,134 +155,6 @@ export default function Dashboard() {
 
       {!loading && data && (
         <div className="dashboard-grid">
-          {/* *** MEINE TODOS *** */}
-          <section className="dashboard-card dashboard-card-wide">
-            <h3 className="dashboard-card-title">
-              Meine ToDos
-              <span className="dashboard-count">{todos.length}</span>
-            </h3>
-            {todos.length === 0 && (
-              <p className="dashboard-muted">Keine offenen ToDos.</p>
-            )}
-            {todos.length > 0 && (
-              <table className="dashboard-table">
-                <thead>
-                  <tr>
-                    <th className="dashboard-table-check table-header-cell"></th>
-                    <th className="table-header-cell">Workspace</th>
-                    <th className="table-header-cell">ToDo</th>
-                    <th className="table-header-cell">Geplant</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {todos.map((todo) => (
-                    <tr key={todo.id}>
-                      <td className="dashboard-table-check">
-                        <input
-                          type="checkbox"
-                          checked={false}
-                          aria-label="Erledigt"
-                          onChange={() => handleTodoDone(todo)}
-                        />
-                      </td>
-                      <td className="dashboard-table-nowrap">
-                        {todo.workspace_name}
-                      </td>
-                      <td>{todo.title}</td>
-                      <td className="dashboard-table-nowrap">
-                        {todo.scheduled ? formatDate(todo.scheduled) : "-"}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          {/* *** NEUE MITTEILUNGEN *** */}
-          <section className="dashboard-card">
-            <h3 className="dashboard-card-title">
-              Neue Mitteilungen
-              <span className="dashboard-count">{messageCount}</span>
-            </h3>
-            {messageCount === 0 && (
-              <p className="dashboard-muted">Keine ungelesenen Mitteilungen.</p>
-            )}
-
-            {changelog.length > 0 && (
-              <>
-                <h4 className="dashboard-subtitle">Changelog</h4>
-                <ul className="dashboard-list">
-                  {changelog.map((comment) => (
-                    <li key={comment.id} className="dashboard-item">
-                      <div className="dashboard-item-main">
-                        <span className="dashboard-item-meta">
-                          {comment.workspace_name}
-                          {comment.vorgang_name && ` · ${comment.vorgang_name}`}
-                          {` · ${comment.created_by_name || "Unbekannt"}, ${formatDateTime(comment.created_at)}`}
-                        </span>
-                        <span className="dashboard-item-text">
-                          {comment.body}
-                        </span>
-                      </div>
-                      <button
-                        type="button"
-                        className="secondary dashboard-read"
-                        title="Als gelesen markieren"
-                        aria-label="Als gelesen markieren"
-                        onClick={() => handleCommentRead(comment)}
-                      >
-                        <Check size={16} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            {replies.length > 0 && (
-              <>
-                <h4 className="dashboard-subtitle">Booking-Antworten</h4>
-                <ul className="dashboard-list">
-                  {replies.map((reply) => (
-                    <li key={replyKey(reply)} className="dashboard-item">
-                      <div className="dashboard-item-main">
-                        <span className="dashboard-item-title">
-                          {reply.venue_name}
-                          {reply.venue_city && ` (${reply.venue_city})`}
-                        </span>
-                        <span className="dashboard-item-meta">
-                          {reply.workspace_name} · {reply.project_name} ·{" "}
-                          {formatDateTime(reply.reply_at)}
-                          {reply.reply_from && ` · ${reply.reply_from}`}
-                        </span>
-                        {reply.reply_subject && (
-                          <span className="dashboard-item-subject">
-                            {reply.reply_subject}
-                          </span>
-                        )}
-                        {reply.reply_text && (
-                          <span className="dashboard-item-text dashboard-item-clip">
-                            {reply.reply_text}
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="secondary dashboard-read"
-                        title="Als gelesen markieren"
-                        aria-label="Als gelesen markieren"
-                        onClick={() => handleReplyRead(reply)}
-                      >
-                        <Check size={16} />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </section>
-
           {/* *** AKTUELL *** */}
           <section className="dashboard-card">
             <h3 className="dashboard-card-title">
@@ -303,6 +190,108 @@ export default function Dashboard() {
                 </li>
               ))}
             </ul>
+          </section>
+
+          {/* *** MEINE TODOS *** */}
+          <section className="dashboard-card">
+            <h3 className="dashboard-card-title">
+              Meine ToDos
+              <span className="dashboard-count">{todos.length}</span>
+            </h3>
+            {todos.length === 0 && (
+              <p className="dashboard-muted">Keine offenen ToDos.</p>
+            )}
+            {todos.length > 0 && (
+              <table className="dashboard-table dashboard-table-todos">
+                <thead>
+                  <tr>
+                    <th className="dashboard-table-check table-header-cell"></th>
+                    <th className="dashboard-table-workspace table-header-cell">
+                      Workspace
+                    </th>
+                    <th className="dashboard-table-todo table-header-cell">
+                      ToDo
+                    </th>
+                    <th className="table-header-cell">Geplant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {todos.map((todo) => (
+                    <tr key={todo.id}>
+                      <td className="dashboard-table-check">
+                        <input
+                          type="checkbox"
+                          checked={false}
+                          aria-label="Erledigt"
+                          onChange={() => handleTodoDone(todo)}
+                        />
+                      </td>
+                      <td className="dashboard-table-workspace">
+                        {todo.workspace_name}
+                      </td>
+                      <td className="dashboard-table-todo">{todo.title}</td>
+                      <td className="dashboard-table-nowrap">
+                        {todo.scheduled ? formatDate(todo.scheduled) : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          {/* *** NEUE MITTEILUNGEN *** */}
+          <section className="dashboard-card">
+            <h3 className="dashboard-card-title">
+              Neue Mitteilungen
+              <span className="dashboard-count">{messages.length}</span>
+            </h3>
+            {messages.length === 0 && (
+              <p className="dashboard-muted">Keine ungelesenen Mitteilungen.</p>
+            )}
+            {messages.length > 0 && (
+              <table className="dashboard-table dashboard-table-messages">
+                <thead>
+                  <tr>
+                    <th className="dashboard-table-workspace table-header-cell">
+                      Workspace
+                    </th>
+                    <th className="dashboard-table-nowrap table-header-cell">
+                      Art
+                    </th>
+                    <th className="table-header-cell">Mitteilung</th>
+                    <th className="dashboard-table-check table-header-cell"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {messages.map((message) => (
+                    <tr key={message.key}>
+                      <td className="dashboard-table-workspace">
+                        {message.workspace_name}
+                      </td>
+                      <td className="dashboard-table-nowrap">{message.kind}</td>
+                      <td
+                        className="dashboard-table-ellipsis"
+                        title={message.text}
+                      >
+                        {message.text}
+                      </td>
+                      <td className="dashboard-table-check">
+                        <button
+                          type="button"
+                          className="secondary dashboard-read"
+                          title="Als gelesen markieren"
+                          aria-label="Als gelesen markieren"
+                          onClick={message.onRead}
+                        >
+                          <Check size={16} />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
         </div>
       )}

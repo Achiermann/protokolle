@@ -9,8 +9,8 @@
 
 .dashboard-grid {
   display: grid;
-  /* Meine ToDos spans the first row; Neue Mitteilungen | Aktuell below. */
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Aktuell, Meine ToDos, Neue Mitteilungen — stacked, full width. */
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--space-5);
   align-items: start;
 }
@@ -75,11 +75,7 @@
   border-bottom: none;
 }
 
-/* *** MEINE TODOS: full-width first row, a table *** */
-.dashboard-card-wide {
-  grid-column: 1 / -1;
-}
-
+/* *** TABLES (Meine ToDos, Neue Mitteilungen) *** */
 .dashboard-table {
   width: 100%;
   border-collapse: collapse;
@@ -105,10 +101,53 @@
   background-color: var(--color-row-hover);
 }
 
-/* Workspace and Geplant hug their content; ToDo takes the rest. */
 .dashboard-table-check,
-.dashboard-table-nowrap {
+.dashboard-table-nowrap,
+.dashboard-table-workspace {
+  white-space: nowrap;
+}
+
+/* Extra room after the Workspace column. */
+.main-content .dashboard-table .dashboard-table-workspace {
+  padding-right: var(--space-6);
+}
+
+/* Meine ToDos: as wide as its content — the longest ToDo sets the ToDo
+   column, Geplant follows right after it with a little margin. */
+.dashboard-table-todos {
+  width: auto;
+  max-width: 100%;
+}
+
+.main-content .dashboard-table .dashboard-table-todo {
+  padding-right: var(--space-6);
+}
+
+/* Neue Mitteilungen: full width, the Mitteilung column takes what is left
+   and clips its single line with "…". All in Helvetica. */
+.dashboard-table-messages {
+  width: 100%;
+}
+
+.main-content .dashboard-table-messages,
+.main-content .dashboard-table-messages * {
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+}
+
+.dashboard-table-messages .dashboard-table-check,
+.dashboard-table-messages .dashboard-table-nowrap,
+.dashboard-table-messages .dashboard-table-workspace {
   width: 1%;
+}
+
+.dashboard-table-messages td {
+  vertical-align: middle;
+}
+
+.dashboard-table-ellipsis {
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
