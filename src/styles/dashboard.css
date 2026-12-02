@@ -113,12 +113,8 @@
   border-bottom: none;
 }
 
-.dashboard-table tbody tr:hover {
-  background-color: var(--color-row-hover);
-}
-
-/* Each card on its own light pastel; row hover darkens it a touch instead
-   of turning white. */
+/* Each card on its own light pastel (header row and title); the rows —
+   everything under the header line — sit on white. */
 .dashboard-card-aktuell {
   background-color: var(--dashboard-aktuell-bg);
 }
@@ -131,24 +127,12 @@
   background-color: var(--dashboard-messages-bg);
 }
 
-.dashboard-card-aktuell .dashboard-table tbody tr:hover,
-.dashboard-card-todos .dashboard-table tbody tr:hover,
-.dashboard-card-messages .dashboard-table tbody tr:hover {
-  background-color: rgb(0 0 0 / 0.03);
+.dashboard-table tbody td {
+  background-color: var(--color-bg);
 }
 
-:root[data-theme="dark"]
-  .dashboard-card-aktuell
-  .dashboard-table
-  tbody
-  tr:hover,
-:root[data-theme="dark"] .dashboard-card-todos .dashboard-table tbody tr:hover,
-:root[data-theme="dark"]
-  .dashboard-card-messages
-  .dashboard-table
-  tbody
-  tr:hover {
-  background-color: rgb(255 255 255 / 0.04);
+.dashboard-table tbody tr:hover td {
+  background-color: var(--color-row-hover);
 }
 
 .dashboard-table-check,
