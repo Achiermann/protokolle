@@ -68,6 +68,25 @@
   --topic-base-h: 320;
   --topic-base-s: 42%;
   --topic-base-l: 46%;
+
+  /* App colours (2026-12-02): every app has its own background tint, and
+     its p / f / b switcher button is the same hue, a bit stronger.
+     Before this everything used Finanzen's lavender (#e4e3ff) and grey
+     switcher buttons — git tag `pre-app-colors` restores that state.
+     Per app: -bg (page background), -btn (button), -btn-hover,
+     -btn-active (button of the open app). */
+  --app-p-bg: #fff3c7; /* Protokolle — gelblich */
+  --app-p-btn: #ffeca8;
+  --app-p-btn-hover: #ffe894;
+  --app-p-btn-active: #ffe175;
+  --app-f-bg: #e4e3ff; /* Finanzen — blau (the old app background) */
+  --app-f-btn: #c6c4ff;
+  --app-f-btn-hover: #b3b0ff;
+  --app-f-btn-active: #9591ff;
+  --app-b-bg: #d9f7e2; /* Booking — grünlich */
+  --app-b-btn: #c0f2cf;
+  --app-b-btn-hover: #afeec2;
+  --app-b-btn-active: #96e9af;
 }
 
 /* Dark UI: neutral dark grey. Set via <html data-theme="dark"> (see
@@ -105,6 +124,34 @@
   --btn-primary-hover: #bdbdbd;
 
   --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.4);
+
+  /* Dark UI: the page stays neutral dark grey; only the switcher buttons
+     carry a dimmed version of their app hue. */
+  --app-p-bg: #1b1b1b;
+  --app-p-btn: #494227;
+  --app-p-btn-hover: #5d5432;
+  --app-p-btn-active: #7e7144;
+  --app-f-bg: #1b1b1b;
+  --app-f-btn: #282749;
+  --app-f-btn-hover: #33325d;
+  --app-f-btn-active: #46447e;
+  --app-b-bg: #1b1b1b;
+  --app-b-btn: #2d4334;
+  --app-b-btn-hover: #395542;
+  --app-b-btn-active: #4e7459;
+}
+
+/* The open app tints the page. Set as data-app on .layout-container (server
+   render, so no flash) and mirrored on <html> by ClientWrapper so the body
+   behind it (overscroll, mobile) matches. Dashboard keeps the default. */
+[data-app="p"] {
+  --color-app-bg: var(--app-p-bg);
+}
+[data-app="f"] {
+  --color-app-bg: var(--app-f-bg);
+}
+[data-app="b"] {
+  --color-app-bg: var(--app-b-bg);
 }
 
 /* ================================

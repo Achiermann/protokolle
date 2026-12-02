@@ -205,8 +205,17 @@ export default function ClientWrapper({
   const view =
     isAdmin || MEMBER_VIEWS.includes(activeView) ? activeView : "projekte";
 
+  // Page tint per app (see [data-app] in main.css): mirrored onto <html> so
+  // the body behind the layout — overscroll, mobile — has the same colour.
+  useEffect(() => {
+    document.documentElement.dataset.app = app;
+    return () => {
+      delete document.documentElement.dataset.app;
+    };
+  }, [app]);
+
   return (
-    <div className="layout-container">
+    <div className="layout-container" data-app={app}>
       {isAdmin && <AppSwitcher activeApp={app} onAppChange={handleAppChange} />}
       <Sidebar
         activeApp={app}

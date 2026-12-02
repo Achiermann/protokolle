@@ -25,7 +25,7 @@ export default function AppSwitcher({ activeApp = "p", onAppChange }) {
           type="button"
           title={app.title}
           aria-label={app.title}
-          className={`app-switcher-button ${activeApp === app.key ? "active" : ""}`}
+          className={`app-switcher-button ${app.key !== "d" ? `app-color-${app.key}` : ""} ${activeApp === app.key ? "active" : ""}`}
           onClick={() => handleClick(app.key)}
         >
           {app.label}

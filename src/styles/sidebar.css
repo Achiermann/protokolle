@@ -5,6 +5,8 @@
   display: flex;
   position: fixed;
   inset: 0;
+  /* Per-app tint (see [data-app] in main.css) */
+  background-color: var(--color-app-bg);
 }
 
 .sidebar {
