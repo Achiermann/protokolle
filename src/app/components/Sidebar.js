@@ -1,16 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import {
   CalendarRange,
   ClipboardList,
   Inbox,
   ListTodo,
-  ChevronsUpDown,
-  Check,
   Tag,
-  Settings,
-  LogOut,
   History,
   FolderKanban,
   MapPin,
@@ -20,11 +16,10 @@ import {
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useAuthStore } from "../stores/useAuthStore";
 import { useChangelogStore, getUnseen } from "../stores/useChangelogStore";
-import { useWorkspacesStore } from "../stores/useWorkspacesStore";
-import toast from "react-hot-toast";
 import { useEntriesSync } from "../hooks/useEntriesSync";
 import { useRealtimeSync } from "../hooks/useRealtimeSync";
 import { parseTodoMarkers } from "../../lib/richText";
+import SidebarFooter from "./SidebarFooter";
 import "../../styles/sidebar.css";
 
 export default function Sidebar({
@@ -39,15 +34,11 @@ export default function Sidebar({
   // *** VARIABLES ***
   const entries = useEntriesStore((state) => state.entries);
   const workspace = useAuthStore((state) => state.workspace);
-  const logout = useAuthStore((state) => state.logout);
   const userId = useAuthStore((state) => state.user?.id);
   const changelogComments = useChangelogStore((state) => state.comments);
   const seenSince = useChangelogStore((state) => state.seenSince);
   const seenIds = useChangelogStore((state) => state.seenIds);
   const unreadIds = useChangelogStore((state) => state.unreadIds);
-  const workspaces = useWorkspacesStore((state) => state.workspaces);
-  const [switcherOpen, setSwitcherOpen] = useState(false);
-  const [switching, setSwitching] = useState(false);
 
   // Single source of truth for keeping the caches warm: the Sidebar is
   // mounted for the whole session, so one subscription here serves every view.
@@ -92,36 +83,6 @@ export default function Sidebar({
     if (workspace && isProtokolle)
       useChangelogStore.getState().ensureChangelog();
   }, [workspace, isProtokolle]);
-
-  // Workspace switcher: the list opens in place above the button. Loaded
-  // lazily on first open so the sidebar doesn't fetch it on every page.
-  const toggleSwitcher = () => {
-    const opening = !switcherOpen;
-    setSwitcherOpen(opening);
-    if (opening && workspaces.length === 0) {
-      useWorkspacesStore
-        .getState()
-        .fetchWorkspaces()
-        .catch(() => toast.error("Workspaces konnten nicht geladen werden"));
-    }
-  };
-
-  const handleSwitchWorkspace = async (workspaceId) => {
-    if (workspaceId === workspace?.id) {
-      setSwitcherOpen(false);
-      return;
-    }
-    setSwitching(true);
-    try {
-      await useWorkspacesStore.getState().selectWorkspace(workspaceId);
-      // Full reload: session, role and every per-workspace cache (changelog,
-      // mailout, personas …) come back fresh for the new workspace.
-      window.location.reload();
-    } catch (error) {
-      toast.error("Workspace konnte nicht ausgewählt werden");
-      setSwitching(false);
-    }
-  };
 
   const handleViewChange = (view) => {
     onViewChange(view);
@@ -296,49 +257,10 @@ export default function Sidebar({
             )}
           </nav>
         )}
-        <div className="sidebar-footer">
-          {switcherOpen && (
-            <div className="sidebar-workspace-list">
-              {workspaces.map((ws) => (
-                <button
-                  key={ws.id}
-                  className={`sidebar-button sidebar-subbutton ${ws.id === workspace?.id ? "active" : ""}`}
-                  onClick={() => handleSwitchWorkspace(ws.id)}
-                  disabled={switching}
-                >
-                  {ws.name}
-                  {ws.id === workspace?.id && (
-                    <Check size={16} className="sidebar-workspace-check" />
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <button
-            className={`sidebar-button ${switcherOpen ? "active" : ""}`}
-            onClick={toggleSwitcher}
-            aria-expanded={switcherOpen}
-          >
-            <ChevronsUpDown size={20} />
-            <span className="sidebar-workspace-label">
-              {workspace?.name || "Workspace"}
-            </span>
-          </button>
-
-          <button
-            className={`sidebar-button ${activeView === "members" ? "active" : ""}`}
-            onClick={() => handleViewChange("members")}
-          >
-            <Settings size={20} />
-            Einstellungen
-          </button>
-
-          <button className="sidebar-button sidebar-logout" onClick={logout}>
-            <LogOut size={20} />
-            Abmelden
-          </button>
-        </div>
+        <SidebarFooter
+          activeView={activeView}
+          onViewChange={handleViewChange}
+        />
       </aside>
     </>
   );

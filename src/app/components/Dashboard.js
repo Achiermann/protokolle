@@ -235,8 +235,6 @@ export default function Dashboard({ onOpenMessage }) {
 
   return (
     <div className="dashboard">
-      <h2 className="section-title dashboard-title">Dashboard</h2>
-
       {loading && <p className="dashboard-muted">Wird geladen...</p>}
 
       {!loading && data && (

@@ -11,6 +11,7 @@ import { useEntriesStore } from "../stores/useEntriesStore";
 import { useBookingStore } from "../stores/useBookingStore";
 import Sidebar from "./Sidebar";
 import AppSwitcher from "./AppSwitcher";
+import SidebarFooter from "./SidebarFooter";
 import MobileTabBar from "./MobileTabBar";
 
 // Each view is its own chunk, loaded only when it is shown: the phone
@@ -205,9 +206,86 @@ export default function ClientWrapper({
   const view =
     isAdmin || MEMBER_VIEWS.includes(activeView) ? activeView : "projekte";
 
+  // Dashboard: no sidebar (desktop) — a centred card instead, with the app
+  // switcher above its top-right corner and the workspace / Einstellungen /
+  // Abmelden row under its bottom-left. Phones keep the usual shell.
+  const isDashboard = app === "d";
+
+  const mainContent = (
+    <main className={`main-content ${isDashboard ? "dashboard-panel" : ""}`}>
+      {/* No sidebar here: its title moves into the card. */}
+      {isDashboard && (
+        <h1 className="sidebar-title dashboard-panel-title">dashboard</h1>
+      )}
+      {app === "p" && view === "unbearbeitet" && (
+        <EntryList contentFilter="without" title="Offene Traktanden" />
+      )}
+      {app === "p" && view === "list" && (
+        <EntryList
+          contentFilter="with"
+          title="Alle Traktanden"
+          focusEntryId={focusEntryId}
+        />
+      )}
+      {app === "p" && view === "themen" && (
+        <GroupedList
+          field="topic"
+          title="Themen"
+          emptyLabel="Noch keine Themen."
+        />
+      )}
+      {app === "p" && view === "todo" && (
+        <TodoList onOpenEntry={handleOpenEntry} />
+      )}
+      {app === "p" && view === "todo-mine" && <MyTodoList />}
+      {app === "p" && view === "timeline" && (
+        <Timeline onOpenEntry={handleOpenEntry} />
+      )}
+      {app === "p" && view === "changelog" && <Changelog />}
+      {app === "p" && view === "archiv" && (
+        <EntryList archived title="Archiv" focusEntryId={focusEntryId} />
+      )}
+
+      {app === "d" && view === "dashboard" && (
+        <Dashboard onOpenMessage={handleOpenMessage} />
+      )}
+
+      {app === "f" && view === "forderbereiche" && <Forderbereiche />}
+      {app === "f" && view === "eingabefristen" && <Eingabefristen />}
+
+      {/* Same layout for everyone; admins can click any value to edit it
+          and also see the admin-only fields (pickers, checklists, …). */}
+      {app === "b" && view === "projekte" && (
+        <BookingProjects
+          key="current"
+          mode={isAdmin ? "intern" : "public"}
+          onOpenMailout={() => handleViewChange("mailout")}
+          onOpenSettings={() => handleViewChange("members")}
+        />
+      )}
+      {/* Projects whose Zeitraum has ended (Sidebar › Projekte › Vergangen). */}
+      {app === "b" && view === "vergangen" && (
+        <BookingProjects
+          key="past"
+          scope="past"
+          mode={isAdmin ? "intern" : "public"}
+        />
+      )}
+      {app === "b" && view === "venues" && <BookingVenues />}
+      {app === "b" && view === "personas" && <BookingPersonas />}
+      {app === "b" && view === "mailout" && <MailTemplates />}
+
+      {view === "members" && <Settings app={app} />}
+    </main>
+  );
+
   return (
-    <div className="layout-container">
-      {isAdmin && <AppSwitcher activeApp={app} onAppChange={handleAppChange} />}
+    <div
+      className={`layout-container ${isDashboard ? "layout-dashboard" : ""}`}
+    >
+      {isAdmin && !isDashboard && (
+        <AppSwitcher activeApp={app} onAppChange={handleAppChange} />
+      )}
       <Sidebar
         activeApp={app}
         activeView={view}
@@ -231,67 +309,25 @@ export default function ClientWrapper({
           handleAppChange(next);
         }}
       />
-      <main className="main-content">
-        {app === "p" && view === "unbearbeitet" && (
-          <EntryList contentFilter="without" title="Offene Traktanden" />
-        )}
-        {app === "p" && view === "list" && (
-          <EntryList
-            contentFilter="with"
-            title="Alle Traktanden"
-            focusEntryId={focusEntryId}
-          />
-        )}
-        {app === "p" && view === "themen" && (
-          <GroupedList
-            field="topic"
-            title="Themen"
-            emptyLabel="Noch keine Themen."
-          />
-        )}
-        {app === "p" && view === "todo" && (
-          <TodoList onOpenEntry={handleOpenEntry} />
-        )}
-        {app === "p" && view === "todo-mine" && <MyTodoList />}
-        {app === "p" && view === "timeline" && (
-          <Timeline onOpenEntry={handleOpenEntry} />
-        )}
-        {app === "p" && view === "changelog" && <Changelog />}
-        {app === "p" && view === "archiv" && (
-          <EntryList archived title="Archiv" focusEntryId={focusEntryId} />
-        )}
-
-        {app === "d" && view === "dashboard" && (
-          <Dashboard onOpenMessage={handleOpenMessage} />
-        )}
-
-        {app === "f" && view === "forderbereiche" && <Forderbereiche />}
-        {app === "f" && view === "eingabefristen" && <Eingabefristen />}
-
-        {/* Same layout for everyone; admins can click any value to edit it
-            and also see the admin-only fields (pickers, checklists, …). */}
-        {app === "b" && view === "projekte" && (
-          <BookingProjects
-            key="current"
-            mode={isAdmin ? "intern" : "public"}
-            onOpenMailout={() => handleViewChange("mailout")}
-            onOpenSettings={() => handleViewChange("members")}
-          />
-        )}
-        {/* Projects whose Zeitraum has ended (Sidebar › Projekte › Vergangen). */}
-        {app === "b" && view === "vergangen" && (
-          <BookingProjects
-            key="past"
-            scope="past"
-            mode={isAdmin ? "intern" : "public"}
-          />
-        )}
-        {app === "b" && view === "venues" && <BookingVenues />}
-        {app === "b" && view === "personas" && <BookingPersonas />}
-        {app === "b" && view === "mailout" && <MailTemplates />}
-
-        {view === "members" && <Settings app={app} />}
-      </main>
+      {isDashboard ? (
+        <div className="dashboard-stage">
+          <div className="dashboard-frame">
+            <AppSwitcher
+              className="dashboard-frame-switcher"
+              activeApp={app}
+              onAppChange={handleAppChange}
+            />
+            {mainContent}
+            <SidebarFooter
+              className="dashboard-frame-footer"
+              activeView={view}
+              onViewChange={handleViewChange}
+            />
+          </div>
+        </div>
+      ) : (
+        mainContent
+      )}
     </div>
   );
 }

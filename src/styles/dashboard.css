@@ -3,11 +3,6 @@
   width: 100%;
 }
 
-/* Extra room between "Dashboard" and the first card (Aktuell). */
-.dashboard-title {
-  margin-bottom: var(--space-7);
-}
-
 .dashboard-grid {
   display: grid;
   /* Aktuell, Meine ToDos, Neue Mitteilungen — stacked, full width. */
@@ -249,4 +244,88 @@
 /* *** NEUE MITTEILUNGEN: a row opens the message's spot *** */
 .dashboard-table-link {
   cursor: pointer;
+}
+
+/* *** LAYOUT: no sidebar, a centred card *** */
+/* Desktop only; phones keep the burger sidebar and the bottom tab bar. */
+@media (min-width: 769px) {
+  .layout-dashboard .sidebar {
+    display: none;
+  }
+
+  /* Fills the window and centres the frame both ways. */
+  .dashboard-stage {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    padding: var(--space-4);
+  }
+
+  /* Switcher row · card · footer row, about half the window wide. */
+  .dashboard-frame {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 50vw;
+    min-width: min(44rem, 100%);
+    max-height: 100%;
+  }
+
+  /* p f b ⊞ above the card's top-right corner (not fixed to the window). */
+  .app-switcher.dashboard-frame-switcher {
+    position: static;
+    margin: 0;
+    align-self: flex-end;
+  }
+
+  /* Same card look as the sidebar: rounded corners, soft shadow. */
+  .main-content.dashboard-panel {
+    flex: 0 1 auto;
+    min-height: 0;
+    margin: 0;
+    border-radius: var(--radius-lg);
+    box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
+  }
+
+  /* Workspace · Einstellungen · Abmelden under the card's bottom-left,
+     in a row; the workspace list opens above it. */
+  .sidebar-footer.dashboard-frame-footer {
+    position: relative;
+    flex-direction: row;
+    align-self: flex-start;
+    margin-top: 0;
+  }
+
+  .dashboard-frame-footer .sidebar-button {
+    width: auto;
+  }
+
+  .dashboard-frame-footer .sidebar-workspace-list {
+    position: absolute;
+    bottom: calc(100% + var(--space-2));
+    left: 0;
+    min-width: 16rem;
+    padding: var(--space-2);
+    background-color: var(--color-surface);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+/* The sidebar's Nabla title, centred at the top of the card. */
+.main-content .dashboard-panel-title {
+  display: block;
+  text-align: center;
+  margin: 0 auto var(--space-4);
+  font-family: "Nabla";
+}
+
+/* Phones: the frame is just the content; the tab bar covers the rest. */
+@media (max-width: 768px) {
+  .dashboard-frame-switcher,
+  .dashboard-frame-footer {
+    display: none;
+  }
 }

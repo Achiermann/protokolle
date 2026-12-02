@@ -3,7 +3,13 @@
 import { LayoutDashboard } from "lucide-react";
 import "../../styles/app-switcher.css";
 
-export default function AppSwitcher({ activeApp = "p", onAppChange }) {
+// `className`: the Dashboard places it above its card instead of fixed in
+// the top-right corner of the window.
+export default function AppSwitcher({
+  activeApp = "p",
+  onAppChange,
+  className = "",
+}) {
   // *** VARIABLES ***
   const apps = [
     { key: "p", label: "p", title: "Protokoll" },
@@ -18,7 +24,7 @@ export default function AppSwitcher({ activeApp = "p", onAppChange }) {
   };
 
   return (
-    <div className="app-switcher">
+    <div className={`app-switcher ${className}`.trim()}>
       {apps.map((app) => (
         <button
           key={app.key}
