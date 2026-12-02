@@ -64,39 +64,48 @@ export async function loadBooking(supabase, workspaceId) {
   const db = supabase.schema("protokoll_app");
   // RLS scopes every query: admins get the whole workspace, members only
   // the projects they were added to (and those projects' venues).
-  const [venues, projects, shows, members, projectVenues] = await Promise.all([
-    db
-      .from("booking_venues")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("name", { ascending: true }),
-    db
-      .from("booking_projects")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("created_at", { ascending: true }),
-    db
-      .from("booking_shows")
-      .select("*")
-      .eq("workspace_id", workspaceId)
-      .order("show_date", { ascending: true }),
-    db
-      .from("booking_project_members")
-      .select("project_id, user_id")
-      .eq("workspace_id", workspaceId),
-    // Booking › Auswahl: Status / Feedback / Kommentar per project × venue.
-    db
-      .from("booking_project_venues")
-      .select("*")
-      .eq("workspace_id", workspaceId),
-  ]);
+  const [venues, projects, shows, members, projectVenues, venueTags] =
+    await Promise.all([
+      db
+        .from("booking_venues")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .order("name", { ascending: true }),
+      db
+        .from("booking_projects")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .order("created_at", { ascending: true }),
+      db
+        .from("booking_shows")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .order("show_date", { ascending: true }),
+      db
+        .from("booking_project_members")
+        .select("project_id, user_id")
+        .eq("workspace_id", workspaceId),
+      // Booking › Auswahl: Status / Feedback / Kommentar per project × venue.
+      db
+        .from("booking_project_venues")
+        .select("*")
+        .eq("workspace_id", workspaceId),
+      // Venues / Festivals › Tags (admins only, via RLS).
+      db
+        .from("booking_venue_tags")
+        .select("*")
+        .eq("workspace_id", workspaceId)
+        .order("position", { ascending: true })
+        .order("created_at", { ascending: true }),
+    ]);
 
   const error =
     venues.error ||
     projects.error ||
     shows.error ||
     members.error ||
-    projectVenues.error;
+    projectVenues.error ||
+    venueTags.error;
   if (error) {
     throw error;
   }
@@ -107,5 +116,6 @@ export async function loadBooking(supabase, workspaceId) {
     shows: shows.data || [],
     projectMembers: members.data || [],
     projectVenues: projectVenues.data || [],
+    venueTags: venueTags.data || [],
   };
 }

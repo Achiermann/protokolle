@@ -5,6 +5,8 @@ import {
   VENUE_TEXT_FIELDS,
 } from "@/lib/bookingFields";
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Shared by POST /api/booking/venues and PATCH /api/booking/venues/:id:
 // whitelists and checks the venue fields of a request body.
 // Returns { updates } or { error } (a German message for the toast).
@@ -27,6 +29,17 @@ export function validateVenueBody(body) {
       return { error: "Ungültiges Geschlecht" };
     }
     updates.contact_gender = body.contact_gender;
+  }
+  // Tags (booking_venue_tags ids) the venue carries — any number, no repeats.
+  if ("tag_ids" in body) {
+    const ids = body.tag_ids;
+    if (
+      !Array.isArray(ids) ||
+      !ids.every((id) => typeof id === "string" && UUID.test(id))
+    ) {
+      return { error: "Ungültige Tags" };
+    }
+    updates.tag_ids = [...new Set(ids)];
   }
   if ("country" in updates) {
     updates.country = updates.country?.toUpperCase() || null;

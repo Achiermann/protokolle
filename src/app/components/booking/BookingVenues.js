@@ -21,9 +21,11 @@ import {
   countryName,
   regionLabel,
   venueCountryCodes,
+  venueTagHex,
 } from "@/lib/bookingFields";
 import { formatDate, splitLines } from "./bookingFormat";
 import VenueDetail from "./VenueDetail";
+import VenueTagBar, { TAG_FILTER_ALL, TAG_FILTER_NONE } from "./VenueTagBar";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 
@@ -73,7 +75,18 @@ const websiteLabel = (url) =>
 
 // Sortable columns. `value` returns what a column sorts by; text compares
 // alphabetically (de-CH), the Shows column by its earliest date.
+// `tagNames` maps a tag id to its name (Tag column sorts by the names).
 const COLUMNS = [
+  {
+    key: "tags",
+    label: "Tag",
+    value: (v, shows, tagNames) =>
+      (v.tag_ids || [])
+        .map((id) => tagNames.get(id))
+        .filter(Boolean)
+        .sort()
+        .join(", "),
+  },
   { key: "name", label: "Venue", value: (v) => v.name },
   // Only under "Alle": inside one country every row has the same Land.
   { key: "country", label: "Land", value: (v) => v.country, allOnly: true },
@@ -107,6 +120,7 @@ const COLUMNS = [
 // The overview shows only these; the other columns stay defined so they can
 // come back with one key.
 const LIST_COLUMNS = [
+  "tags",
   "name",
   "country",
   "canton",
@@ -125,6 +139,7 @@ const groupClass = (key, country) => {
   if (key === (country === ALL ? "country" : "canton") || key === "contact")
     classes.push("booking-group-start");
   if (key === "city" || key === "phone") classes.push("booking-group-end");
+  if (key === "tags") classes.push("booking-venue-tags");
   if (["mail", "phone", "relevant"].includes(key))
     classes.push("booking-venue-check");
   return classes.join(" ");
@@ -153,6 +168,32 @@ export default function BookingVenues() {
   const updateVenue = useBookingStore((state) => state.updateVenue);
   const createVenue = useBookingStore((state) => state.createVenue);
   const deleteVenue = useBookingStore((state) => state.deleteVenue);
+  const venueTags = useBookingStore((state) => state.venueTags);
+  const toggleVenueTag = useBookingStore((state) => state.toggleVenueTag);
+  // Tags row: the tag the Tag column toggles (null = none chosen), and the
+  // list filter (all / without tag / one tag id).
+  const [activeTagId, setActiveTagId] = useState(null);
+  const [tagFilter, setTagFilter] = useState(TAG_FILTER_ALL);
+  const tagById = useMemo(
+    () => new Map(venueTags.map((t) => [t.id, t])),
+    [venueTags],
+  );
+  const tagNames = useMemo(
+    () => new Map(venueTags.map((t) => [t.id, t.name])),
+    [venueTags],
+  );
+
+  const handleTagCell = async (venue) => {
+    if (!activeTagId) {
+      toast("Oben zuerst einen Tag anwählen");
+      return;
+    }
+    try {
+      await toggleVenueTag(venue.id, activeTagId);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
 
   const toggleRelevant = async (venue) => {
     try {
@@ -235,10 +276,18 @@ export default function BookingVenues() {
         (v.kind || "venue") === kind &&
         (country === ALL || v.country === country) &&
         (showIrrelevant || v.relevant !== false) &&
+        (tagFilter === TAG_FILTER_ALL ||
+          (tagFilter === TAG_FILTER_NONE
+            ? !(v.tag_ids || []).some((id) => tagById.has(id))
+            : (v.tag_ids || []).includes(tagFilter))) &&
         (words.length === 0 || words.every((w) => searchText(v).includes(w))),
     );
     const keyed = list.map((venue) => {
-      const raw = column.value(venue, showsByVenue.get(venue.id) || []);
+      const raw = column.value(
+        venue,
+        showsByVenue.get(venue.id) || [],
+        tagNames,
+      );
       return { venue, key: raw ? String(raw).trim() : "" };
     });
     keyed.sort((a, b) => {
@@ -255,6 +304,9 @@ export default function BookingVenues() {
     kind,
     country,
     showIrrelevant,
+    tagFilter,
+    tagById,
+    tagNames,
     search,
     sortBy,
     sortDir,
@@ -349,6 +401,41 @@ export default function BookingVenues() {
 
   const renderCell = (key, venue) => {
     switch (key) {
+      case "tags": {
+        const tags = (venue.tag_ids || [])
+          .map((id) => tagById.get(id))
+          .filter(Boolean);
+        const active = activeTagId && tagById.get(activeTagId);
+        const has = active && venue.tag_ids?.includes(activeTagId);
+        return (
+          <button
+            type="button"
+            className="venue-tag-cell"
+            style={active ? { "--tag-color": venueTagHex(active.color) } : {}}
+            title={
+              active
+                ? `«${active.name}» ${has ? "entfernen" : "setzen"}` +
+                  (tags.length
+                    ? ` · ${tags.map((t) => t.name).join(", ")}`
+                    : "")
+                : tags.map((t) => t.name).join(", ") ||
+                  "Oben einen Tag anwählen, dann hier klicken"
+            }
+            onClick={() => handleTagCell(venue)}
+          >
+            {tags.map((t) => (
+              <span
+                key={t.id}
+                className="venue-tag-dot"
+                style={{ background: venueTagHex(t.color) }}
+              />
+            ))}
+            {active && !has && (
+              <span className="venue-tag-dot venue-tag-dot-ghost" />
+            )}
+          </button>
+        );
+      }
       case "name":
         return venue.name;
       case "city":
@@ -576,6 +663,15 @@ export default function BookingVenues() {
         </div>
       )}
 
+      {loaded && (
+        <VenueTagBar
+          activeTagId={activeTagId}
+          onActiveTagChange={setActiveTagId}
+          filter={tagFilter}
+          onFilterChange={setTagFilter}
+        />
+      )}
+
       {draft && (
         <div className="booking-venue-new">
           <VenueDetail
@@ -617,9 +713,11 @@ export default function BookingVenues() {
           <p>
             {search.trim()
               ? `Keine Treffer für «${search.trim()}».`
-              : showIrrelevant
-                ? `Keine ${kindInfo.label} in diesem Land.`
-                : `Keine relevanten ${kindInfo.label} in diesem Land.`}
+              : tagFilter !== TAG_FILTER_ALL
+                ? `Keine ${kindInfo.label} mit diesem Tag-Filter.`
+                : showIrrelevant
+                  ? `Keine ${kindInfo.label} in diesem Land.`
+                  : `Keine relevanten ${kindInfo.label} in diesem Land.`}
           </p>
         </div>
       )}
@@ -629,7 +727,9 @@ export default function BookingVenues() {
           className="booking-venues-scroll booking-venues-sticky"
           style={{ "--venues-head-top": `${toolbarHeight}px` }}
         >
-          <table className="entry-list-table booking-venues-table">
+          <table
+            className={`entry-list-table booking-venues-table ${activeTagId ? "venue-tagging" : ""}`}
+          >
             <thead>
               <tr>
                 {columns.map((c) => (

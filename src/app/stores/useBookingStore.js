@@ -13,6 +13,8 @@ export const useBookingStore = create((set, get) => ({
   // { project_id, venue_id, status, contacted_on, feedback, comment } —
   // Booking › Auswahl state; a missing row = "nicht angeschrieben", empty.
   projectVenues: [],
+  // Venues / Festivals › Tags: { id, name, color, position }.
+  venueTags: [],
   loaded: false,
   loadedAt: 0, // when the data last arrived (fetch or seed)
   loading: false,
@@ -33,6 +35,7 @@ export const useBookingStore = create((set, get) => ({
         shows: data.shows || [],
         projectMembers: data.projectMembers || [],
         projectVenues: data.projectVenues || [],
+        venueTags: data.venueTags || [],
         loaded: true,
         loadedAt: Date.now(),
         loading: false,
@@ -60,6 +63,7 @@ export const useBookingStore = create((set, get) => ({
       shows: data.shows || [],
       projectMembers: data.projectMembers || [],
       projectVenues: data.projectVenues || [],
+      venueTags: data.venueTags || [],
       loaded: true,
       loadedAt: Date.now(),
       loading: false,
@@ -72,6 +76,7 @@ export const useBookingStore = create((set, get) => ({
       shows: [],
       projectMembers: [],
       projectVenues: [],
+      venueTags: [],
       loaded: false,
       loadedAt: 0,
       loading: false,
@@ -175,6 +180,44 @@ export const useBookingStore = create((set, get) => ({
   deleteVenue: async (id) => {
     await request(`/api/booking/venues/${id}`, "DELETE");
     set((state) => ({ venues: state.venues.filter((v) => v.id !== id) }));
+  },
+
+  // Venues / Festivals › Tags. A new tag goes to the end of the row.
+  createVenueTag: async (fields) => {
+    const position =
+      Math.max(-1, ...get().venueTags.map((t) => t.position ?? 0)) + 1;
+    const data = await request("/api/booking/venue-tags", "POST", {
+      ...fields,
+      position,
+    });
+    set((state) => ({ venueTags: [...state.venueTags, data.item] }));
+    return data.item;
+  },
+
+  updateVenueTag: (id, updates) =>
+    patchRow(set, get, "venueTags", "venue-tags", id, updates),
+
+  // The server strips the tag from every venue (trigger); mirror that here.
+  deleteVenueTag: async (id) => {
+    await request(`/api/booking/venue-tags/${id}`, "DELETE");
+    set((state) => ({
+      venueTags: state.venueTags.filter((t) => t.id !== id),
+      venues: state.venues.map((v) =>
+        v.tag_ids?.includes(id)
+          ? { ...v, tag_ids: v.tag_ids.filter((t) => t !== id) }
+          : v,
+      ),
+    }));
+  },
+
+  // Tag column: puts the tag on the venue or takes it off.
+  toggleVenueTag: (venueId, tagId) => {
+    const venue = get().venues.find((v) => v.id === venueId);
+    const current = venue?.tag_ids || [];
+    const tag_ids = current.includes(tagId)
+      ? current.filter((t) => t !== tagId)
+      : [...current, tagId];
+    return patchRow(set, get, "venues", "venues", venueId, { tag_ids });
   },
 
   setProjectMember: async (projectId, userId, member) => {

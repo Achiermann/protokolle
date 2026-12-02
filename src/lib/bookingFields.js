@@ -69,6 +69,22 @@ export const VENUE_KINDS = [
   { key: "festival", label: "Festivals", singular: "Festival" },
 ];
 
+// Venues / Festivals › Tags: the colours a tag can have (booking_venue_tags
+// .color holds the key). Mid-tone hues that read on light and dark.
+export const VENUE_TAG_COLORS = [
+  { key: "red", label: "Rot", hex: "#e5484d" },
+  { key: "orange", label: "Orange", hex: "#f08c2e" },
+  { key: "yellow", label: "Gelb", hex: "#e2b93b" },
+  { key: "green", label: "Grün", hex: "#46a758" },
+  { key: "teal", label: "Türkis", hex: "#12a594" },
+  { key: "blue", label: "Blau", hex: "#3e83f8" },
+  { key: "purple", label: "Lila", hex: "#8e4ec6" },
+  { key: "pink", label: "Pink", hex: "#d6409f" },
+  { key: "grey", label: "Grau", hex: "#8b8d98" },
+];
+export const venueTagHex = (key) =>
+  (VENUE_TAG_COLORS.find((c) => c.key === key) || VENUE_TAG_COLORS.at(-1)).hex;
+
 // Swiss cantons (official abbreviations), for venues with country CH.
 export const SWISS_CANTONS = [
   "AG",
