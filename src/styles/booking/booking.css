@@ -1127,53 +1127,47 @@
   transition: box-shadow 0.1s ease;
 }
 
-/* The status colour as a dot in front of the text (was the badge fill):
-   the Themen palette's text tones, from open (red) through contact
-   (gold → blue) to Zusage (green); Absage grey. */
+/* The status colour as a dot in front of the text: the pastel fills of
+   the old badges (marker colours), from Nicht angeschrieben (grey) through
+   Angeschrieben (orange), Nachgehakt (yellow), Im Kontakt (blue) to
+   Zusage (green) and Absage (red). A faint ring keeps the light pastels
+   visible on the white table. */
 .booking-status-pill::before {
   content: "";
   flex-shrink: 0;
   align-self: center;
-  width: 0.55em;
-  height: 0.55em;
-  margin-right: 0.45em;
+  width: 0.85em;
+  height: 0.85em;
+  margin-right: 0.5em;
   border-radius: 50%;
-  background-color: var(--status-dot, var(--color-faint));
+  background-color: var(--status-dot, var(--btn-bg));
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+
+:root[data-theme="dark"] .booking-status-pill::before {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.15);
 }
 
 .booking-status-dot-nicht_angeschrieben {
-  --status-dot: #b4515e;
+  --status-dot: var(--btn-bg);
 }
 .booking-status-dot-angeschrieben {
-  --status-dot: #c9a83a;
+  --status-dot: var(--marker-to-do);
 }
 .booking-status-dot-nachgehakt {
-  --status-dot: #c87a4f;
+  --status-dot: var(--marker-yellow);
 }
 .booking-status-dot-im_kontakt {
-  --status-dot: #4b6cb0;
+  --status-dot: var(--marker-blue);
 }
 .booking-status-dot-zusage {
-  --status-dot: #4a9162;
+  --status-dot: var(--marker-green);
 }
 .booking-status-dot-absage {
-  --status-dot: var(--color-faint);
+  --status-dot: #fee2e2;
 }
-
-:root[data-theme="dark"] .booking-status-dot-nicht_angeschrieben {
-  --status-dot: #ec8d99;
-}
-:root[data-theme="dark"] .booking-status-dot-angeschrieben {
-  --status-dot: #d6c27c;
-}
-:root[data-theme="dark"] .booking-status-dot-nachgehakt {
-  --status-dot: #e8a07c;
-}
-:root[data-theme="dark"] .booking-status-dot-im_kontakt {
-  --status-dot: #8fadeb;
-}
-:root[data-theme="dark"] .booking-status-dot-zusage {
-  --status-dot: #85c99c;
+:root[data-theme="dark"] .booking-status-dot-absage {
+  --status-dot: #4a2226;
 }
 
 /* Absage: the whole row is greyed out, the status text with it. */
