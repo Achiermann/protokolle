@@ -39,35 +39,14 @@ export async function GET() {
     const { db, user } = await loadContext();
     if (!user) return jsonError(401, "UNAUTHORIZED", "Nicht angemeldet");
 
-    const [{ data: profile }, { data: memberships, error: memberError }] =
-      await Promise.all([
-        db
-          .from("profiles")
-          .select("name, display_name")
-          .eq("id", user.id)
-          .maybeSingle(),
-        db
-          .from("workspace_members")
-          .select("workspace_id")
-          .eq("user_id", user.id),
-      ]);
-    if (memberError) throw memberError;
-    const workspaceIds = (memberships || []).map((m) => m.workspace_id);
-    const empty = { todos: [], changelog: [], replies: [], upcoming: [] };
-    if (workspaceIds.length === 0) return NextResponse.json(empty);
-    const ownName = normalizeName(profile?.name || profile?.display_name);
-
-    // Register a changelog baseline where there is none yet, as the
-    // Changelog view does on its first load: older comments count as read.
-    await db.from("changelog_readers").upsert(
-      workspaceIds.map((id) => ({ user_id: user.id, workspace_id: id })),
-      { onConflict: "user_id,workspace_id", ignoreDuplicates: true },
-    );
-
     const today = swissDate(new Date());
     const until = swissDate(new Date(Date.now() + UPCOMING_DAYS * 864e5));
 
+    // One parallel round: no membership pre-query — RLS already limits every
+    // table to the user's workspaces (content and booking mail: admins), and
+    // Vorgang / project / venue names come along as joins.
     const [
+      profileRes,
       workspacesRes,
       todosRes,
       readersRes,
@@ -77,13 +56,15 @@ export async function GET() {
       entriesRes,
       mailRes,
     ] = await Promise.all([
-      db.from("workspaces").select("id, name").in("id", workspaceIds),
+      db
+        .from("profiles")
+        .select("name, display_name")
+        .eq("id", user.id)
+        .maybeSingle(),
+      db.from("workspaces").select("id, name"),
       db
         .from("todos")
-        .select(
-          "id, workspace_id, entry_id, title, assignee, scheduled, date_created",
-        )
-        .in("workspace_id", workspaceIds)
+        .select("id, workspace_id, title, assignee, scheduled, date_created")
         .eq("done", false),
       db
         .from("changelog_readers")
@@ -95,33 +76,39 @@ export async function GET() {
         .eq("user_id", user.id),
       db
         .from("changelog_comments")
-        .select("id, workspace_id, vorgang_id, created_by, body, created_at")
-        .in("workspace_id", workspaceIds)
+        .select(
+          "id, workspace_id, vorgang_id, created_by, body, created_at, vorgaenge(name)",
+        )
         .order("created_at", { ascending: false }),
       db
         .from("events")
         .select("id, workspace_id, title, scheduled")
-        .in("workspace_id", workspaceIds)
         .gte("scheduled", today)
         .lte("scheduled", until),
       db
         .from("entries")
         .select("id, workspace_id, item_title, topic, scheduled")
-        .in("workspace_id", workspaceIds)
         .eq("archived", false)
         .gte("scheduled", today)
         .lte("scheduled", until),
       db
         .from("booking_venue_mail")
         .select(
-          "project_id, venue_id, workspace_id, reply_at, reply_from, reply_subject, reply_text, reply_seen_at",
+          "project_id, venue_id, workspace_id, reply_at, reply_from, reply_subject, reply_text, reply_seen_at, booking_projects(name, end_date), booking_venues(name, city)",
         )
-        .in("workspace_id", workspaceIds)
         .not("reply_at", "is", null),
     ]);
-    for (const res of [todosRes, commentsRes, eventsRes, entriesRes]) {
+    for (const res of [
+      workspacesRes,
+      todosRes,
+      commentsRes,
+      eventsRes,
+      entriesRes,
+    ]) {
       if (res.error) throw res.error;
     }
+    const profile = profileRes.data;
+    const ownName = normalizeName(profile?.name || profile?.display_name);
 
     const wsName = new Map(
       (workspacesRes.data || []).map((w) => [w.id, w.name]),
@@ -157,32 +144,38 @@ export async function GET() {
         !seenIds.has(c.id)
       );
     });
-    const vorgangIds = [
-      ...new Set(unreadComments.map((c) => c.vorgang_id).filter(Boolean)),
-    ];
     const authorIds = [
       ...new Set(unreadComments.map((c) => c.created_by).filter(Boolean)),
     ];
-    const [vorgaengeRes, authorsRes] = await Promise.all([
-      vorgangIds.length
-        ? db.from("vorgaenge").select("id, name").in("id", vorgangIds)
-        : { data: [] },
+    // Workspaces without a changelog baseline get one now (as the Changelog
+    // view does on its first load): their older comments count as read —
+    // which the filter above already did, lacking a `since`.
+    const missingReaders = (workspacesRes.data || []).filter(
+      (w) => !sinceByWs.has(w.id),
+    );
+    const [authorsRes] = await Promise.all([
       authorIds.length
         ? db.from("profiles").select("id, name, email").in("id", authorIds)
         : { data: [] },
+      missingReaders.length
+        ? db.from("changelog_readers").upsert(
+            missingReaders.map((w) => ({
+              user_id: user.id,
+              workspace_id: w.id,
+            })),
+            { onConflict: "user_id,workspace_id", ignoreDuplicates: true },
+          )
+        : null,
     ]);
-    const vorgangName = new Map(
-      (vorgaengeRes.data || []).map((v) => [v.id, v.name]),
-    );
     const authorName = new Map(
       (authorsRes.data || []).map((p) => [
         p.id,
         p.name || (p.email ? p.email.split("@")[0] : null),
       ]),
     );
-    const changelog = unreadComments.map((c) => ({
+    const changelog = unreadComments.map(({ vorgaenge, ...c }) => ({
       ...withWs(c),
-      vorgang_name: vorgangName.get(c.vorgang_id) || "",
+      vorgang_name: vorgaenge?.name || "",
       created_by_name: authorName.get(c.created_by) || "",
     }));
 
@@ -192,36 +185,16 @@ export async function GET() {
         !r.reply_seen_at ||
         Date.parse(r.reply_seen_at) < Date.parse(r.reply_at),
     );
-    let replies = [];
-    if (unreadMail.length) {
-      const [projectsRes, venuesRes] = await Promise.all([
-        db
-          .from("booking_projects")
-          .select("id, name, end_date")
-          .in("id", [...new Set(unreadMail.map((r) => r.project_id))]),
-        db
-          .from("booking_venues")
-          .select("id, name, city")
-          .in("id", [...new Set(unreadMail.map((r) => r.venue_id))]),
-      ]);
-      const projectById = new Map(
-        (projectsRes.data || []).map((p) => [p.id, p]),
-      );
-      const venueById = new Map((venuesRes.data || []).map((v) => [v.id, v]));
-      replies = unreadMail
-        .map((r) => ({
-          ...withWs(r),
-          project_name: projectById.get(r.project_id)?.name || "",
-          // Ended projects live under Projekte › Vergangen.
-          project_past: Boolean(
-            projectById.get(r.project_id)?.end_date &&
-              projectById.get(r.project_id).end_date < today,
-          ),
-          venue_name: venueById.get(r.venue_id)?.name || "",
-          venue_city: venueById.get(r.venue_id)?.city || "",
-        }))
-        .sort((a, b) => (a.reply_at < b.reply_at ? 1 : -1));
-    }
+    const replies = unreadMail
+      .map(({ booking_projects: project, booking_venues: venue, ...r }) => ({
+        ...withWs(r),
+        project_name: project?.name || "",
+        // Ended projects live under Projekte › Vergangen.
+        project_past: Boolean(project?.end_date && project.end_date < today),
+        venue_name: venue?.name || "",
+        venue_city: venue?.city || "",
+      }))
+      .sort((a, b) => (a.reply_at < b.reply_at ? 1 : -1));
 
     // *** AKTUELL ***
     const upcoming = [

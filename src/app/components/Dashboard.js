@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import { Bell, CalendarClock, Check, ListTodo } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTodosStore } from "../stores/useTodosStore";
+import { useAuthStore } from "../stores/useAuthStore";
+import { useDashboardStore } from "../stores/useDashboardStore";
 import DateInput from "./DateInput";
 import "../../styles/dashboard.css";
 
@@ -34,8 +36,11 @@ const compareTodos = (a, b) => {
 
 export default function Dashboard({ onOpenMessage }) {
   // *** VARIABLES ***
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  // Cached across visits (useDashboardStore): shown at once, refreshed in
+  // the background.
+  const data = useDashboardStore((state) => state.data);
+  const setData = useDashboardStore((state) => state.setData);
+  const userId = useAuthStore((state) => state.user?.id);
   // { id, title } while a ToDo title is being edited.
   const [editing, setEditing] = useState(null);
 
@@ -46,25 +51,11 @@ export default function Dashboard({ onOpenMessage }) {
 
   // *** FUNCTIONS/HANDLERS ***
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/dashboard")
-      .then((res) => {
-        if (!res.ok) throw new Error("fetch failed");
-        return res.json();
-      })
-      .then((json) => {
-        if (!cancelled) setData(json);
-      })
-      .catch(() => {
-        if (!cancelled) toast.error("Dashboard konnte nicht geladen werden");
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    useDashboardStore
+      .getState()
+      .ensureDashboard(userId)
+      .catch(() => toast.error("Dashboard konnte nicht geladen werden"));
+  }, [userId]);
 
   const handleTodoDone = async (todo) => {
     setData((d) => ({
@@ -235,9 +226,9 @@ export default function Dashboard({ onOpenMessage }) {
 
   return (
     <div className="dashboard">
-      {loading && <p className="dashboard-muted">Wird geladen...</p>}
+      {!data && <p className="dashboard-muted">Wird geladen...</p>}
 
-      {!loading && data && (
+      {data && (
         <div className="dashboard-grid">
           {/* *** AKTUELL *** */}
           <section className="dashboard-card dashboard-card-aktuell">
