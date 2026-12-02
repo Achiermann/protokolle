@@ -261,3 +261,48 @@
     width: auto;
   }
 }
+
+/* *** EDITING (Meine ToDos) *** */
+/* The title is a plain-looking button: click → text field. */
+.main-content .dashboard-todo-title {
+  display: inline;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: text;
+}
+
+.main-content .dashboard-todo-title:hover {
+  background: none;
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+.main-content .dashboard-todo-input {
+  width: 100%;
+  min-width: 20rem;
+  padding: 0.125rem var(--space-2);
+}
+
+/* Geplant: the date reads like text, a click opens the DatePicker. */
+.main-content .dashboard-todo-date {
+  width: 7rem;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.main-content .dashboard-todo-date:hover {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}
+
+/* *** NEUE MITTEILUNGEN: a row opens the message's spot *** */
+.dashboard-table-link {
+  cursor: pointer;
+}

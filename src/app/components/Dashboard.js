@@ -4,12 +4,14 @@ import { useEffect, useState } from "react";
 import { Check } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTodosStore } from "../stores/useTodosStore";
+import DateInput from "./DateInput";
 import "../../styles/dashboard.css";
 
 // App switcher › Dashboard: an overview across every workspace the user
 // belongs to (see /api/dashboard) —
-//   Meine ToDos         — own open todos, tick off right here
-//   Neue Mitteilungen   — unread changelog comments and Booking replies
+//   Meine ToDos         — own open todos: tick off, rename, (re)plan here
+//   Neue Mitteilungen   — unread changelog comments and Booking replies;
+//                         a click opens the spot (onOpenMessage, lib/jump)
 //   Aktuell             — todos, Ziele and Traktanden due in the next 7 days
 
 const KIND_LABELS = { todo: "ToDo", ziel: "Ziel", traktandum: "Traktandum" };
@@ -30,10 +32,12 @@ const compareTodos = (a, b) => {
   return a.date_created < b.date_created ? 1 : -1;
 };
 
-export default function Dashboard() {
+export default function Dashboard({ onOpenMessage }) {
   // *** VARIABLES ***
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  // { id, title } while a ToDo title is being edited.
+  const [editing, setEditing] = useState(null);
 
   const todos = [...(data?.todos || [])].sort(compareTodos);
   const changelog = data?.changelog || [];
@@ -86,6 +90,58 @@ export default function Dashboard() {
     }
   };
 
+  // Rename / (re)plan a todo in its own workspace. Aktuell follows along:
+  // the todo enters or leaves it when its date moves in or out of range.
+  const saveTodo = async (todo, updates) => {
+    try {
+      const res = await fetch(`/api/todos/${todo.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...updates, workspace_id: todo.workspace_id }),
+      });
+      if (!res.ok) throw new Error("update failed");
+      const { item } = await res.json();
+      const next = { ...todo, title: item.title, scheduled: item.scheduled };
+      setData((d) => {
+        const inRange =
+          next.scheduled &&
+          next.scheduled >= d.today &&
+          next.scheduled <= d.until;
+        const upcoming = d.upcoming.filter(
+          (u) => !(u.kind === "todo" && u.id === todo.id),
+        );
+        if (inRange) {
+          upcoming.push({
+            kind: "todo",
+            id: next.id,
+            title: next.title,
+            date: next.scheduled,
+            workspace_name: next.workspace_name,
+          });
+          upcoming.sort((a, b) =>
+            a.date === b.date ? 0 : a.date < b.date ? -1 : 1,
+          );
+        }
+        return {
+          ...d,
+          todos: d.todos.map((t) => (t.id === todo.id ? next : t)),
+          upcoming,
+        };
+      });
+      const store = useTodosStore.getState();
+      if (store.loaded) store.fetchTodos({ silent: true });
+    } catch (error) {
+      toast.error("ToDo konnte nicht gespeichert werden");
+    }
+  };
+
+  const commitTitle = (todo) => {
+    const title = editing?.title.trim();
+    setEditing(null);
+    if (!title || title === todo.title) return;
+    saveTodo(todo, { title });
+  };
+
   const markRead = async (payload, remove, restore) => {
     setData(remove);
     try {
@@ -134,6 +190,15 @@ export default function Dashboard() {
         .filter(Boolean)
         .join(" · ")}: ${comment.body}`.replace(/\s+/g, " "),
       onRead: () => handleCommentRead(comment),
+      onOpen: () =>
+        onOpenMessage?.(
+          {
+            kind: "changelog",
+            vorgangId: comment.vorgang_id,
+            commentId: comment.id,
+          },
+          comment.workspace_id,
+        ),
     })),
     ...replies.map((reply) => ({
       key: `r:${replyKey(reply)}`,
@@ -144,6 +209,27 @@ export default function Dashboard() {
         reply.reply_text || reply.reply_subject || ""
       }`.replace(/\s+/g, " "),
       onRead: () => handleReplyRead(reply),
+      // Opening the reply reads it: mark it first, then go to the venue.
+      onOpen: async () => {
+        await fetch("/api/dashboard", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            kind: "reply",
+            project_id: reply.project_id,
+            venue_id: reply.venue_id,
+          }),
+        }).catch(() => {});
+        onOpenMessage?.(
+          {
+            kind: "booking",
+            projectId: reply.project_id,
+            venueId: reply.venue_id,
+            past: reply.project_past,
+          },
+          reply.workspace_id,
+        );
+      },
     })),
   ].sort((a, b) => (a.at < b.at ? 1 : -1));
 
@@ -229,9 +315,47 @@ export default function Dashboard() {
                       <td className="dashboard-table-workspace">
                         {todo.workspace_name}
                       </td>
-                      <td className="dashboard-table-todo">{todo.title}</td>
+                      <td className="dashboard-table-todo">
+                        {editing?.id === todo.id ? (
+                          <input
+                            type="text"
+                            className="dashboard-todo-input"
+                            aria-label="ToDo umbenennen"
+                            autoFocus
+                            value={editing.title}
+                            onChange={(e) =>
+                              setEditing({ id: todo.id, title: e.target.value })
+                            }
+                            onBlur={() => commitTitle(todo)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") e.currentTarget.blur();
+                              if (e.key === "Escape") setEditing(null);
+                            }}
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            className="dashboard-todo-title"
+                            title="Umbenennen"
+                            onClick={() =>
+                              setEditing({ id: todo.id, title: todo.title })
+                            }
+                          >
+                            {todo.title}
+                          </button>
+                        )}
+                      </td>
                       <td className="dashboard-table-nowrap">
-                        {todo.scheduled ? formatDate(todo.scheduled) : "-"}
+                        <DateInput
+                          className="dashboard-todo-date"
+                          aria-label="Geplant"
+                          placeholder="-"
+                          value={todo.scheduled || ""}
+                          clearable
+                          onChange={(iso) =>
+                            saveTodo(todo, { scheduled: iso || null })
+                          }
+                        />
                       </td>
                     </tr>
                   ))}
@@ -265,7 +389,11 @@ export default function Dashboard() {
                 </thead>
                 <tbody>
                   {messages.map((message) => (
-                    <tr key={message.key}>
+                    <tr
+                      key={message.key}
+                      className="dashboard-table-link"
+                      onClick={message.onOpen}
+                    >
                       <td className="dashboard-table-workspace">
                         {message.workspace_name}
                       </td>
@@ -282,7 +410,10 @@ export default function Dashboard() {
                           className="secondary dashboard-read"
                           title="Als gelesen markieren"
                           aria-label="Als gelesen markieren"
-                          onClick={message.onRead}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            message.onRead();
+                          }}
                         >
                           <Check size={16} />
                         </button>

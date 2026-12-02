@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import toast from "react-hot-toast";
+import { peekJump, setJump } from "@/lib/jump";
+import { useWorkspacesStore } from "../stores/useWorkspacesStore";
 import dynamic from "next/dynamic";
 import { BOOKING_PATH } from "@/lib/returnTo";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
@@ -148,6 +151,46 @@ export default function ClientWrapper({
     setActiveView(DEFAULT_VIEW[app]);
   };
 
+  // A Dashboard jump that needed a page load (other workspace, Booking):
+  // open the view it targets; the view itself finds the spot (lib/jump).
+  // After mount on purpose: sessionStorage doesn't exist on the server, and
+  // the hydration render must match the server's markup.
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect */
+    if (initialApp === "p" && peekJump("changelog")) {
+      setActiveView("changelog");
+    } else if (initialApp === "b" && peekJump("booking")?.past) {
+      setActiveView("vergangen");
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, [initialApp]);
+
+  // Dashboard › Neue Mitteilungen: go to where the message lives. Another
+  // workspace is selected first; Booking is its own route (full load).
+  const handleOpenMessage = async (target, workspaceId) => {
+    setJump(target);
+    const current = useAuthStore.getState().workspace?.id;
+    const url = target.kind === "booking" ? BOOKING_PATH : "/";
+    if (workspaceId && workspaceId !== current) {
+      try {
+        await useWorkspacesStore.getState().selectWorkspace(workspaceId);
+      } catch (error) {
+        toast.error("Workspace konnte nicht gewechselt werden");
+        return;
+      }
+      window.location.assign(url);
+      return;
+    }
+    if (target.kind === "booking") {
+      window.location.assign(url);
+      return;
+    }
+    window.history.replaceState(null, "", url);
+    setFocusEntryId(null);
+    setActiveApp("p");
+    setActiveView("changelog");
+  };
+
   // Jump to wherever the entry is actually listed: archived ones live in the
   // Archiv, entries with notes in Alle Traktanden, and the rest (a scheduled
   // traktandum that has no notes yet) in Offene Traktanden.
@@ -218,7 +261,9 @@ export default function ClientWrapper({
           <EntryList archived title="Archiv" focusEntryId={focusEntryId} />
         )}
 
-        {app === "d" && view === "dashboard" && <Dashboard />}
+        {app === "d" && view === "dashboard" && (
+          <Dashboard onOpenMessage={handleOpenMessage} />
+        )}
 
         {app === "f" && view === "forderbereiche" && <Forderbereiche />}
         {app === "f" && view === "eingabefristen" && <Eingabefristen />}

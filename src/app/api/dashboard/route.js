@@ -197,21 +197,26 @@ export async function GET() {
       const [projectsRes, venuesRes] = await Promise.all([
         db
           .from("booking_projects")
-          .select("id, name")
+          .select("id, name, end_date")
           .in("id", [...new Set(unreadMail.map((r) => r.project_id))]),
         db
           .from("booking_venues")
           .select("id, name, city")
           .in("id", [...new Set(unreadMail.map((r) => r.venue_id))]),
       ]);
-      const projectName = new Map(
-        (projectsRes.data || []).map((p) => [p.id, p.name]),
+      const projectById = new Map(
+        (projectsRes.data || []).map((p) => [p.id, p]),
       );
       const venueById = new Map((venuesRes.data || []).map((v) => [v.id, v]));
       replies = unreadMail
         .map((r) => ({
           ...withWs(r),
-          project_name: projectName.get(r.project_id) || "",
+          project_name: projectById.get(r.project_id)?.name || "",
+          // Ended projects live under Projekte › Vergangen.
+          project_past: Boolean(
+            projectById.get(r.project_id)?.end_date &&
+              projectById.get(r.project_id).end_date < today,
+          ),
           venue_name: venueById.get(r.venue_id)?.name || "",
           venue_city: venueById.get(r.venue_id)?.city || "",
         }))
@@ -248,7 +253,14 @@ export async function GET() {
       })),
     ].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1));
 
-    return NextResponse.json({ todos, changelog, replies, upcoming, today });
+    return NextResponse.json({
+      todos,
+      changelog,
+      replies,
+      upcoming,
+      today,
+      until,
+    });
   } catch (error) {
     return jsonError(
       500,

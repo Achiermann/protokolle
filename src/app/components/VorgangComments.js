@@ -193,7 +193,11 @@ export default function VorgangComments({
             const chips = chipsByComment.get(comment.id) || [];
             const isPickerOpen = pickerFor === comment.id;
             return (
-              <li key={comment.id} className="changelog-comments-item">
+              <li
+                key={comment.id}
+                id={`changelog-comment-${comment.id}`}
+                className="changelog-comments-item"
+              >
                 <div
                   className="changelog-comments-avatar"
                   style={{

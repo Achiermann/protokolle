@@ -7,6 +7,7 @@ import { useChangelogStore, getUnseen } from "../stores/useChangelogStore";
 import { useAuthStore } from "../stores/useAuthStore";
 import VorgangComments, { formatCommentDate } from "./VorgangComments";
 import VorgangForm from "./VorgangForm";
+import { peekJump, takeJump } from "@/lib/jump";
 import "../../styles/changelog.css";
 // The new-button, topic colours and action buttons reuse entry-list styling.
 import "../../styles/entry-list.css";
@@ -28,6 +29,7 @@ export default function Changelog() {
   const vorgaenge = useChangelogStore((state) => state.vorgaenge);
   const comments = useChangelogStore((state) => state.comments);
   const loading = useChangelogStore((state) => state.loading);
+  const loaded = useChangelogStore((state) => state.loaded);
   const ensureChangelog = useChangelogStore((state) => state.ensureChangelog);
   const deleteVorgang = useChangelogStore((state) => state.deleteVorgang);
   const seenSince = useChangelogStore((state) => state.seenSince);
@@ -211,6 +213,27 @@ export default function Changelog() {
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     }, 50);
   };
+
+  // Dashboard › Neue Mitteilungen: unfold the comment's Vorgang (which marks
+  // it seen) and scroll to the comment, once the changelog is loaded.
+  useEffect(() => {
+    if (!loaded || !peekJump("changelog")) return;
+    const jump = takeJump("changelog");
+    const vorgang = vorgaengeById.get(jump.vorgangId);
+    if (!vorgang) return;
+    openVorgang(vorgang);
+    setTimeout(() => {
+      const el = document.getElementById(`changelog-comment-${jump.commentId}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("changelog-comments-item-jump");
+      setTimeout(
+        () => el.classList.remove("changelog-comments-item-jump"),
+        2000,
+      );
+    }, 150);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded, vorgaengeById]);
 
   const handleMarkAllSeen = () => {
     markSeen(unseenComments.map((comment) => comment.id));

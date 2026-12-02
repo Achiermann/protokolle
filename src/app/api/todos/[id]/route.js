@@ -20,7 +20,11 @@ export async function PATCH(request, { params }) {
     const { id } = await params;
     const body = await request.json();
     const cookieStore = await cookies();
-    const workspaceId = cookieStore.get("workspace_id")?.value;
+    // The Dashboard edits todos of any of the user's workspaces and names it
+    // in the body; RLS (is_workspace_member) still guards every row.
+    const workspaceId =
+      (typeof body.workspace_id === "string" && body.workspace_id) ||
+      cookieStore.get("workspace_id")?.value;
 
     if (!workspaceId) {
       return NextResponse.json(
