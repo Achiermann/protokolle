@@ -96,11 +96,7 @@ export default function VenueTagBar({
 
   return (
     <div className="venue-tag-bar" ref={barRef}>
-      <span className="venue-tag-bar-label">Tags</span>
       <div className="venue-tag-list">
-        {tags.length === 0 && !editing && (
-          <span className="booking-muted venue-tag-empty">Noch keine Tags</span>
-        )}
         {tags.map((tag) =>
           editing ? (
             <span key={tag.id} className="venue-tag-chip venue-tag-chip-edit">

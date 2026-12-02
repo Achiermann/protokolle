@@ -236,7 +236,11 @@ export default function BookingVenues() {
   const columns = useMemo(
     () =>
       COLUMNS.filter(
-        (c) => LIST_COLUMNS.includes(c.key) && (!c.allOnly || country === ALL),
+        (c) =>
+          LIST_COLUMNS.includes(c.key) &&
+          (!c.allOnly || country === ALL) &&
+          // The Tag column only once at least one tag exists.
+          (c.key !== "tags" || venueTags.length > 0),
       ).map((c) =>
         c.key === "canton" && country !== ALL
           ? { ...c, label: regionLabel(country) }
@@ -244,7 +248,7 @@ export default function BookingVenues() {
             ? { ...c, label: kindInfo.singular }
             : c,
       ),
-    [country, kindInfo],
+    [country, kindInfo, venueTags.length],
   );
 
   // Shows per venue (oldest first), with their project name.
@@ -639,6 +643,13 @@ export default function BookingVenues() {
               />
             </label>
           )}
+          {/* Tags right after the search: just "+ Tag" until one exists. */}
+          <VenueTagBar
+            activeTagId={activeTagId}
+            onActiveTagChange={setActiveTagId}
+            filter={tagFilter}
+            onFilterChange={setTagFilter}
+          />
           <div className="booking-venues-buttons">
             {venues.length > 0 && (
               <button
@@ -661,15 +672,6 @@ export default function BookingVenues() {
             </button>
           </div>
         </div>
-      )}
-
-      {loaded && (
-        <VenueTagBar
-          activeTagId={activeTagId}
-          onActiveTagChange={setActiveTagId}
-          filter={tagFilter}
-          onFilterChange={setTagFilter}
-        />
       )}
 
       {draft && (
