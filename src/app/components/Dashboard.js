@@ -252,30 +252,47 @@ export default function Dashboard({ onOpenMessage }) {
                 In den nächsten 7 Tagen steht nichts an.
               </p>
             )}
-            <ul className="dashboard-list">
-              {upcoming.map((item) => (
-                <li
-                  key={`${item.kind}:${item.id}`}
-                  className={`dashboard-item dashboard-upcoming ${item.date === data.today ? "dashboard-today" : ""}`}
-                >
-                  <span className="dashboard-date">
-                    {item.date === data.today ? "Heute" : formatDate(item.date)}
-                  </span>
-                  <span
-                    className={`dashboard-kind dashboard-kind-${item.kind}`}
-                  >
-                    {KIND_LABELS[item.kind]}
-                  </span>
-                  <div className="dashboard-item-main">
-                    <span className="dashboard-item-title">{item.title}</span>
-                    <span className="dashboard-item-meta">
-                      {item.workspace_name}
-                      {item.topic && ` · ${item.topic}`}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {upcoming.length > 0 && (
+              <table className="dashboard-table dashboard-table-todos">
+                <thead>
+                  <tr>
+                    <th className="dashboard-table-workspace table-header-cell">
+                      Workspace
+                    </th>
+                    <th className="dashboard-table-workspace table-header-cell">
+                      Art
+                    </th>
+                    <th className="dashboard-table-todo table-header-cell">
+                      Inhalt
+                    </th>
+                    <th className="table-header-cell">Datum</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {upcoming.map((item) => (
+                    <tr
+                      key={`${item.kind}:${item.id}`}
+                      className={
+                        item.date === data.today ? "dashboard-today" : ""
+                      }
+                    >
+                      <td className="dashboard-table-workspace">
+                        {item.workspace_name}
+                      </td>
+                      <td className="dashboard-table-workspace">
+                        {KIND_LABELS[item.kind]}
+                      </td>
+                      <td className="dashboard-table-todo">{item.title}</td>
+                      <td className="dashboard-table-nowrap dashboard-date">
+                        {item.date === data.today
+                          ? "Heute"
+                          : formatDate(item.date)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
 
           {/* *** MEINE TODOS *** */}
