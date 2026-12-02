@@ -9,7 +9,8 @@
 
 .dashboard-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  /* Meine ToDos spans the first row; Neue Mitteilungen | Aktuell below. */
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--space-5);
   align-items: start;
 }
@@ -74,15 +75,52 @@
   border-bottom: none;
 }
 
+/* *** MEINE TODOS: full-width first row, a table *** */
+.dashboard-card-wide {
+  grid-column: 1 / -1;
+}
+
+.dashboard-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.dashboard-table th {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard-table td {
+  padding: 0.375rem var(--space-3);
+  border-bottom: 1px solid var(--color-border-soft);
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.dashboard-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.dashboard-table tbody tr:hover {
+  background-color: var(--color-row-hover);
+}
+
+/* Workspace and Geplant hug their content; ToDo takes the rest. */
+.dashboard-table-check,
+.dashboard-table-nowrap {
+  width: 1%;
+  white-space: nowrap;
+}
+
 /* Same box as the ToDo list; overrides the global `input { width: 100% }`,
-   which would otherwise squeeze the title to nothing. */
-.dashboard-todo input[type="checkbox"] {
+   which would otherwise squeeze the table to nothing. */
+.dashboard-table-check input[type="checkbox"] {
   appearance: none;
   -webkit-appearance: none;
-  flex: 0 0 auto;
+  display: block;
   width: 1.1rem;
   height: 1.1rem;
-  margin-top: 0.15rem;
+  margin-top: 0.1rem;
   padding: 0;
   border: 2px solid var(--color-text);
   border-radius: 0;

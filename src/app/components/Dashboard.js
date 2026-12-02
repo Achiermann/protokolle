@@ -141,7 +141,7 @@ export default function Dashboard() {
       {!loading && data && (
         <div className="dashboard-grid">
           {/* *** MEINE TODOS *** */}
-          <section className="dashboard-card">
+          <section className="dashboard-card dashboard-card-wide">
             <h3 className="dashboard-card-title">
               Meine ToDos
               <span className="dashboard-count">{todos.length}</span>
@@ -149,25 +149,39 @@ export default function Dashboard() {
             {todos.length === 0 && (
               <p className="dashboard-muted">Keine offenen ToDos.</p>
             )}
-            <ul className="dashboard-list">
-              {todos.map((todo) => (
-                <li key={todo.id} className="dashboard-item dashboard-todo">
-                  <input
-                    type="checkbox"
-                    checked={false}
-                    aria-label="Erledigt"
-                    onChange={() => handleTodoDone(todo)}
-                  />
-                  <div className="dashboard-item-main">
-                    <span className="dashboard-item-title">{todo.title}</span>
-                    <span className="dashboard-item-meta">
-                      {todo.workspace_name}
-                      {todo.scheduled && ` · ${formatDate(todo.scheduled)}`}
-                    </span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            {todos.length > 0 && (
+              <table className="dashboard-table">
+                <thead>
+                  <tr>
+                    <th className="dashboard-table-check table-header-cell"></th>
+                    <th className="table-header-cell">Workspace</th>
+                    <th className="table-header-cell">ToDo</th>
+                    <th className="table-header-cell">Geplant</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {todos.map((todo) => (
+                    <tr key={todo.id}>
+                      <td className="dashboard-table-check">
+                        <input
+                          type="checkbox"
+                          checked={false}
+                          aria-label="Erledigt"
+                          onChange={() => handleTodoDone(todo)}
+                        />
+                      </td>
+                      <td className="dashboard-table-nowrap">
+                        {todo.workspace_name}
+                      </td>
+                      <td>{todo.title}</td>
+                      <td className="dashboard-table-nowrap">
+                        {todo.scheduled ? formatDate(todo.scheduled) : "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </section>
 
           {/* *** NEUE MITTEILUNGEN *** */}
