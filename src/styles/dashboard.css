@@ -253,49 +253,57 @@
     display: none;
   }
 
-  /* Fills the window and centres the frame both ways. */
+  /* Fills the window and centres the card both ways. */
   .dashboard-stage {
     flex: 1;
     display: flex;
     align-items: center;
     justify-content: center;
     min-width: 0;
-    padding: var(--space-4);
   }
 
-  /* Switcher row · card · footer row, about half the window wide. */
+  /* The card itself: about half the window wide, 90% of its height. Holds
+     the app switcher (top right), the content and the footer row (bottom
+     left) — like the other apps, where these sit over the main content. */
   .dashboard-frame {
+    position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
     width: 50vw;
     min-width: min(44rem, 100%);
-    max-height: 100%;
-  }
-
-  /* p f b ⊞ above the card's top-right corner (not fixed to the window). */
-  .app-switcher.dashboard-frame-switcher {
-    position: static;
-    margin: 0;
-    align-self: flex-end;
-  }
-
-  /* Same card look as the sidebar: rounded corners, soft shadow. */
-  .main-content.dashboard-panel {
-    flex: 0 1 auto;
-    min-height: 0;
-    margin: 0;
+    height: 90%;
+    background-color: var(--color-surface);
     border-radius: var(--radius-lg);
     box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
+    overflow: hidden;
   }
 
-  /* Workspace · Einstellungen · Abmelden under the card's bottom-left,
-     in a row; the workspace list opens above it. */
+  /* p f b ⊞ in the card's top-right corner. */
+  .app-switcher.dashboard-frame-switcher {
+    position: absolute;
+    top: var(--space-4);
+    right: var(--space-4);
+    margin: 0;
+  }
+
+  /* The scrolling part between title and footer; the card draws the frame. */
+  .main-content.dashboard-panel {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background-color: transparent;
+  }
+
+  /* Workspace · Einstellungen · Abmelden in a row at the card's bottom
+     left; the workspace list opens above it. */
   .sidebar-footer.dashboard-frame-footer {
     position: relative;
     flex-direction: row;
     align-self: flex-start;
     margin-top: 0;
+    padding: var(--space-3) var(--space-4) var(--space-4);
   }
 
   .dashboard-frame-footer .sidebar-button {
@@ -304,8 +312,8 @@
 
   .dashboard-frame-footer .sidebar-workspace-list {
     position: absolute;
-    bottom: calc(100% + var(--space-2));
-    left: 0;
+    bottom: calc(100% - var(--space-2));
+    left: var(--space-4);
     min-width: 16rem;
     padding: var(--space-2);
     background-color: var(--color-surface);
