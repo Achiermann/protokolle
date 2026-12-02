@@ -38,9 +38,37 @@
   flex-shrink: 0;
 }
 
+/* Counts after the card titles: pastel pills, dark text — green for
+   Meine ToDos, orange for Neue Mitteilungen. */
+.dashboard {
+  --dashboard-count-green: #d1fae5;
+  --dashboard-count-orange: #fed7aa;
+}
+
+:root[data-theme="dark"] .dashboard {
+  --dashboard-count-green: #1f3d32;
+  --dashboard-count-orange: #4a3426;
+}
+
 .dashboard-count {
-  font-weight: 400;
-  color: var(--color-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.75rem;
+  height: 1.5rem;
+  padding: 0 var(--space-2);
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.dashboard-count-todos {
+  background-color: var(--dashboard-count-green);
+}
+
+.dashboard-count-messages {
+  background-color: var(--dashboard-count-orange);
 }
 
 .dashboard-card-hint {

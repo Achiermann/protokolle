@@ -301,7 +301,9 @@ export default function Dashboard({ onOpenMessage }) {
             <h3 className="dashboard-card-title">
               <ListTodo size={18} className="dashboard-card-icon" />
               Meine ToDos
-              <span className="dashboard-count">{todos.length}</span>
+              <span className="dashboard-count dashboard-count-todos">
+                {todos.length}
+              </span>
             </h3>
             {todos.length === 0 && (
               <p className="dashboard-muted">Keine offenen ToDos.</p>
@@ -388,7 +390,9 @@ export default function Dashboard({ onOpenMessage }) {
             <h3 className="dashboard-card-title">
               <Bell size={18} className="dashboard-card-icon" />
               Neue Mitteilungen
-              <span className="dashboard-count">{messages.length}</span>
+              <span className="dashboard-count dashboard-count-messages">
+                {messages.length}
+              </span>
             </h3>
             {messages.length === 0 && (
               <p className="dashboard-muted">Keine ungelesenen Mitteilungen.</p>
