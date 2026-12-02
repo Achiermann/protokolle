@@ -92,17 +92,6 @@ const VENUE_STATUSES = [
   { key: "absage", label: "Absage", since: "am" },
 ];
 
-// Status badge colours: the Themen palette (entry-list-item-topic-c*), from
-// open (red) through contact (gold → blue) to Zusage (green); Absage grey.
-const STATUS_PILL = {
-  nicht_angeschrieben: "entry-list-item-topic-c9",
-  angeschrieben: "entry-list-item-topic-c7",
-  nachgehakt: "entry-list-item-topic-c8",
-  im_kontakt: "entry-list-item-topic-c3",
-  zusage: "entry-list-item-topic-c5",
-  absage: "booking-status-pill-neutral",
-};
-
 // 2026-11-30 → 30.11.26
 const formatShortDate = (iso) => {
   const [y, m, d] = iso.split("-");
@@ -938,10 +927,10 @@ export default function BookingProjects({
                             <td
                               className={`booking-venue-status booking-status-${status}`}
                             >
-                              {/* Status + date as one Themen badge, coloured
-                              per status (STATUS_PILL). */}
+                              {/* Status + date as plain black text behind a
+                              dot in the status colour (booking.css). */}
                               <span
-                                className={`entry-list-item-topic booking-status-pill ${STATUS_PILL[zusageDraftHere ? "zusage" : status]}`}
+                                className={`booking-status-pill booking-status-dot-${zusageDraftHere ? "zusage" : status}`}
                               >
                                 {isIntern ? (
                                   // The label is plain text (as wide as the

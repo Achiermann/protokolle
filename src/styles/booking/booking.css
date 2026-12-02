@@ -1116,10 +1116,72 @@
    font instead of the badge's monospace. The dropdown and the date inside
    take the badge colour; hover darkens the whole badge a touch. */
 .main-content .booking-venues-table .booking-status-pill {
-  display: inline-block;
+  display: inline-flex;
+  align-items: baseline;
+  padding: 0.15em var(--space-2);
+  border-radius: var(--radius-sm);
   font-family: inherit;
+  font-weight: 400;
+  color: var(--color-text);
   white-space: nowrap;
   transition: box-shadow 0.1s ease;
+}
+
+/* The status colour as a dot in front of the text (was the badge fill):
+   the Themen palette's text tones, from open (red) through contact
+   (gold → blue) to Zusage (green); Absage grey. */
+.booking-status-pill::before {
+  content: "";
+  flex-shrink: 0;
+  align-self: center;
+  width: 0.55em;
+  height: 0.55em;
+  margin-right: 0.45em;
+  border-radius: 50%;
+  background-color: var(--status-dot, var(--color-faint));
+}
+
+.booking-status-dot-nicht_angeschrieben {
+  --status-dot: #b4515e;
+}
+.booking-status-dot-angeschrieben {
+  --status-dot: #c9a83a;
+}
+.booking-status-dot-nachgehakt {
+  --status-dot: #c87a4f;
+}
+.booking-status-dot-im_kontakt {
+  --status-dot: #4b6cb0;
+}
+.booking-status-dot-zusage {
+  --status-dot: #4a9162;
+}
+.booking-status-dot-absage {
+  --status-dot: var(--color-faint);
+}
+
+:root[data-theme="dark"] .booking-status-dot-nicht_angeschrieben {
+  --status-dot: #ec8d99;
+}
+:root[data-theme="dark"] .booking-status-dot-angeschrieben {
+  --status-dot: #d6c27c;
+}
+:root[data-theme="dark"] .booking-status-dot-nachgehakt {
+  --status-dot: #e8a07c;
+}
+:root[data-theme="dark"] .booking-status-dot-im_kontakt {
+  --status-dot: #8fadeb;
+}
+:root[data-theme="dark"] .booking-status-dot-zusage {
+  --status-dot: #85c99c;
+}
+
+/* Absage: the whole row is greyed out, the status text with it. */
+.main-content
+  .booking-venues-table
+  tr.booking-venue-row-declined
+  .booking-status-pill {
+  color: inherit;
 }
 
 .main-content .booking-venues-table .booking-status-pill:hover,
@@ -1166,12 +1228,6 @@
 .booking-status-label:has(select:focus-visible) {
   outline: 2px solid var(--color-line);
   outline-offset: 2px;
-}
-
-/* Absage: neutral badge — the row is already grey, so a white fill. */
-.booking-status-pill-neutral {
-  color: var(--color-muted);
-  background-color: var(--color-bg);
 }
 
 /* Project overview › Zeitraum: "01.03.2027 – 30.04.2027" on one line. */
