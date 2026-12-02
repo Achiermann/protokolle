@@ -38,11 +38,13 @@
 .dashboard {
   --dashboard-count-green: #d1fae5;
   --dashboard-count-orange: #fed7aa;
+  --dashboard-todos-bg: #fdeaea;
 }
 
 :root[data-theme="dark"] .dashboard {
   --dashboard-count-green: #1f3d32;
   --dashboard-count-orange: #4a3426;
+  --dashboard-todos-bg: #3a2526;
 }
 
 .dashboard-count {
@@ -107,6 +109,16 @@
 
 .dashboard-table tbody tr:hover {
   background-color: var(--color-row-hover);
+}
+
+/* Meine ToDos: the whole card on a light pastel red; row hover darkens it
+   a touch instead of turning white. */
+.dashboard-card-todos {
+  background-color: var(--dashboard-todos-bg);
+}
+
+.dashboard-card-todos .dashboard-table tbody tr:hover {
+  background-color: rgb(0 0 0 / 0.03);
 }
 
 .dashboard-table-check,

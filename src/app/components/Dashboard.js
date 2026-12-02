@@ -295,7 +295,7 @@ export default function Dashboard({ onOpenMessage }) {
           </section>
 
           {/* *** MEINE TODOS *** */}
-          <section className="dashboard-card">
+          <section className="dashboard-card dashboard-card-todos">
             <h3 className="dashboard-card-title">
               <ListTodo size={18} className="dashboard-card-icon" />
               Meine ToDos
