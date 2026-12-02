@@ -3,8 +3,9 @@
   width: 100%;
 }
 
+/* Extra room between "Dashboard" and the first card (Aktuell). */
 .dashboard-title {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-7);
 }
 
 .dashboard-grid {
@@ -57,6 +58,12 @@
 .dashboard-table {
   width: 100%;
   border-collapse: collapse;
+}
+
+/* Column headers in the same size and face as the cells below
+   (outranks the smaller .table-header-cell size). */
+.main-content .dashboard-table th {
+  font-size: inherit;
 }
 
 .dashboard-table th {
