@@ -1,0 +1,85 @@
+/* ConfirmDialog: the app's own "Bist du sicher?" window. */
+.confirm-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  background: rgb(0 0 0 / 0.3);
+  animation: confirm-dialog-fade 0.12s ease-out;
+}
+
+.confirm-dialog {
+  width: min(26rem, 100%);
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  background-color: var(--color-surface);
+  border-radius: var(--radius);
+  box-shadow:
+    var(--shadow-lg),
+    0 2px 8px rgb(0 0 0 / 0.12);
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  color: var(--color-text);
+  animation: confirm-dialog-pop 0.14s ease-out;
+}
+
+.confirm-dialog-title {
+  margin: 0 0 var(--space-2);
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+}
+
+.confirm-dialog-message {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--color-muted);
+}
+
+.confirm-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.confirm-dialog-actions button {
+  padding: var(--space-2) var(--space-4);
+  font-family: inherit;
+  font-size: 0.875rem;
+  border-radius: var(--radius-btn);
+}
+
+button.confirm-dialog-danger {
+  border: 1.9px solid var(--color-error);
+  background-color: var(--color-error);
+  color: #fff;
+}
+
+button.confirm-dialog-danger:hover:not(:disabled) {
+  filter: brightness(0.92);
+  background-color: var(--color-error);
+  color: #fff;
+}
+
+@keyframes confirm-dialog-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes confirm-dialog-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .confirm-dialog-backdrop,
+  .confirm-dialog {
+    animation: none;
+  }
+}

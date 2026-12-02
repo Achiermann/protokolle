@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
+import { peekJump, takeJump } from "@/lib/jump";
 import { useBookingStore } from "../../stores/useBookingStore";
 import { useAuthStore } from "../../stores/useAuthStore";
 import ShowDetail from "./Tourplan";
@@ -33,6 +34,7 @@ import NoteClip from "./NoteClip";
 import MailoutPanel from "./MailoutPanel";
 import { useMailoutStore } from "../../stores/useMailoutStore";
 import DatePicker from "../DatePicker";
+import ConfirmDialog from "../ConfirmDialog";
 import {
   formatDate,
   isUnusedPlaceholder,
@@ -161,7 +163,24 @@ export default function BookingProjects({
   const isIntern = mode === "intern";
   const workspaceName = useAuthStore((state) => state.workspace?.name) || "";
 
-  const [savedNav] = useState(() => readNav(scope));
+  // Dashboard › Neue Mitteilungen › a Booking reply: open its project in
+  // Booking › Auswahl with the venue's info box unfolded (see lib/jump).
+  // Projekte and Vergangen each take only jumps to their own projects.
+  const [jump] = useState(() => {
+    const target = peekJump("booking");
+    if (!target || Boolean(target.past) !== isPastScope) return null;
+    return takeJump("booking");
+  });
+  const [savedNav] = useState(() =>
+    jump
+      ? {
+          projectId: jump.projectId,
+          tab: "booking",
+          showId: null,
+          bookingView: "selection",
+        }
+      : readNav(scope),
+  );
   const [selectedProjectId, setSelectedProjectId] = useState(
     savedNav.projectId ?? null,
   );
@@ -364,7 +383,18 @@ export default function BookingProjects({
   // Kommentar (no column of its own) and the Feedback in full. The overflow
   // report of the clipped Feedback cell is kept for NoteClip.
   const [noteOverflow, setNoteOverflow] = useState({});
-  const [expandedVenues, setExpandedVenues] = useState(() => new Set());
+  const [expandedVenues, setExpandedVenues] = useState(
+    () => new Set(jump ? [jump.venueId] : []),
+  );
+  // Scroll the jumped-to venue into view once its row is rendered.
+  const jumpScrolled = useRef(false);
+  useEffect(() => {
+    if (!jump || jumpScrolled.current) return;
+    const row = document.getElementById(`booking-venue-row-${jump.venueId}`);
+    if (!row) return;
+    jumpScrolled.current = true;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
   // Projekte › Shows: the show whose info card is unfolded (one at a time).
   const [openShowId, setOpenShowId] = useState(null);
   const reportOverflow = useCallback((venueId, field, cut) => {
@@ -544,11 +574,15 @@ export default function BookingProjects({
   };
 
   // Projekte › Shows: delete a show (and its untouched placeholder venue).
-  const handleDeleteShow = async (show, venue) => {
-    const label = [formatDate(show.show_date), showTitle(show, venue)]
-      .filter(Boolean)
-      .join(" · ");
-    if (!confirm(`Show «${label}» wirklich löschen?`)) return;
+  // The trash button only asks (ConfirmDialog); the dialog's Löschen runs
+  // confirmDeleteShow. { show, venue } while the dialog is open.
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const cancelDeleteShow = useCallback(() => setPendingDelete(null), []);
+
+  const confirmDeleteShow = async () => {
+    const { show, venue } = pendingDelete;
+    setDeleting(true);
     try {
       await deleteShow(show.id);
       if (isUnusedPlaceholder(venue, shows, show.id)) {
@@ -556,8 +590,11 @@ export default function BookingProjects({
       }
       if (openShowId === show.id) setOpenShowId(null);
       if (selectedShowId === show.id) setSelectedShowId(null);
+      setPendingDelete(null);
     } catch (error) {
       toast.error(error.message);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -787,6 +824,7 @@ export default function BookingProjects({
                     return (
                       <Fragment key={v.id}>
                         <tr
+                          id={`booking-venue-row-${v.id}`}
                           className={`entry-list-table-row ${isSelectionView && status === "absage" ? "booking-venue-row-declined" : ""}`}
                         >
                           {mailoutActive && (
@@ -1205,7 +1243,7 @@ export default function BookingProjects({
                             aria-label="Show löschen"
                             onClick={(e) => {
                               e.stopPropagation();
-                              handleDeleteShow(show, venue);
+                              setPendingDelete({ show, venue });
                             }}
                           >
                             <Trash size={15} strokeWidth={1.5} />
@@ -1286,6 +1324,23 @@ export default function BookingProjects({
 
       {isIntern && project && !tab && (
         <ProjectPanel key={project.id} project={project} />
+      )}
+
+      {pendingDelete && (
+        <ConfirmDialog
+          title="Show löschen?"
+          message={`Bist du sicher, dass du die Show «${[
+            formatDate(pendingDelete.show.show_date),
+            showTitle(pendingDelete.show, pendingDelete.venue),
+          ]
+            .filter(Boolean)
+            .join(
+              " · ",
+            )}» löschen möchtest? Das kann nicht rückgängig gemacht werden.`}
+          busy={deleting}
+          onConfirm={confirmDeleteShow}
+          onCancel={cancelDeleteShow}
+        />
       )}
     </div>
   );
