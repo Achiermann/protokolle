@@ -1,14 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Menu, Settings, X } from "lucide-react";
+import { LayoutDashboard, Menu, Settings, X } from "lucide-react";
 import "../../styles/mobile-tab-bar.css";
 
 const APPS = [
   { key: "p", title: "Protokolle" },
   { key: "f", title: "Finanzen" },
   { key: "b", title: "Booking" },
+  { key: "d", title: "Dashboard" },
 ];
+
+// Letter per app; the Dashboard shows its icon instead.
+const appLabel = (key) => (key === "d" ? <LayoutDashboard size={18} /> : key);
 
 // Phones only (hidden by CSS above 768px): bottom bar with Einstellungen,
 // the sidebar burger and — for admins — the app switcher, whose button shows
@@ -88,7 +92,7 @@ export default function MobileTabBar({
                   className={`mobile-tab-app ${app.key === activeApp ? "active" : ""}`}
                   onClick={() => handlePickApp(app.key)}
                 >
-                  {app.key}
+                  {appLabel(app.key)}
                 </button>
               ))}
             </div>
@@ -101,7 +105,7 @@ export default function MobileTabBar({
             aria-expanded={appsOpen}
             onClick={() => setAppsOpen((v) => !v)}
           >
-            {activeApp}
+            {appLabel(activeApp)}
           </button>
         </div>
       )}

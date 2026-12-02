@@ -71,15 +71,26 @@ const MailTemplates = dynamic(() => import("./booking/MailTemplates"), {
   loading: viewLoading,
 });
 
-const DEFAULT_VIEW = { p: "list", f: "forderbereiche", b: "projekte" };
+const Dashboard = dynamic(() => import("./Dashboard"), {
+  ssr: false,
+  loading: viewLoading,
+});
+
+const DEFAULT_VIEW = {
+  p: "list",
+  f: "forderbereiche",
+  b: "projekte",
+  d: "dashboard",
+};
 
 // Non-admins only ever see Booking › Projekte and their settings.
 const MEMBER_VIEWS = ["projekte", "vergangen", "members"];
 
 // The URL reflects the app: `/` = Protokolle, `/?app=f` = Finanzen,
-// `/booking` = Booking (also the start page of the Booking PWA).
+// `/?app=d` = Dashboard, `/booking` = Booking (also the start page of the
+// Booking PWA).
 const appUrl = (app) =>
-  app === "b" ? BOOKING_PATH : app === "f" ? "/?app=f" : "/";
+  app === "b" ? BOOKING_PATH : app === "p" ? "/" : `/?app=${app}`;
 
 export default function ClientWrapper({
   initialApp = "p",
@@ -130,7 +141,7 @@ export default function ClientWrapper({
       window.location.assign(appUrl(app));
       return;
     }
-    // p ↔ f stay on `/`: just update the URL so a reload keeps the app.
+    // p ↔ f ↔ d stay on `/`: just update the URL so a reload keeps the app.
     window.history.replaceState(null, "", appUrl(app));
     setFocusEntryId(null);
     setActiveApp(app);
@@ -206,6 +217,8 @@ export default function ClientWrapper({
         {app === "p" && view === "archiv" && (
           <EntryList archived title="Archiv" focusEntryId={focusEntryId} />
         )}
+
+        {app === "d" && view === "dashboard" && <Dashboard />}
 
         {app === "f" && view === "forderbereiche" && <Forderbereiche />}
         {app === "f" && view === "eingabefristen" && <Eingabefristen />}

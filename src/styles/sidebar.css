@@ -43,6 +43,15 @@
   --color-brand: #1f3326;
 }
 
+.sidebar-dashboard {
+  --color-brand: #fff4e0;
+  --color-title: #f5b14c;
+}
+
+:root[data-theme="dark"] .sidebar-dashboard {
+  --color-brand: #3a2f1c;
+}
+
 @font-palette-values --nablaTitle {
   font-family: "Nabla";
   base-palette: 0;

@@ -1,0 +1,175 @@
+/* App switcher › Dashboard (Dashboard.js). */
+.dashboard {
+  width: 100%;
+}
+
+.dashboard-title {
+  margin-bottom: var(--space-5);
+}
+
+.dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: var(--space-5);
+  align-items: start;
+}
+
+/* Same card surface as the ToDo / Traktanden tables. */
+.dashboard-card {
+  background-color: var(--color-bg);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  min-width: 0;
+}
+
+.dashboard-card-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: 1rem;
+  font-weight: 600;
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.dashboard-count {
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.dashboard-card-hint {
+  font-size: 0.85rem;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+
+.dashboard-subtitle {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-muted);
+  margin: var(--space-3) 0 var(--space-1);
+}
+
+.dashboard-muted {
+  color: var(--color-muted);
+  padding: var(--space-2) 0;
+}
+
+.dashboard-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.dashboard-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border-soft);
+}
+
+.dashboard-item:last-child {
+  border-bottom: none;
+}
+
+.dashboard-todo input[type="checkbox"] {
+  margin-top: 0.2rem;
+  flex-shrink: 0;
+}
+
+.dashboard-item-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-item-title {
+  overflow-wrap: anywhere;
+}
+
+.dashboard-item-meta {
+  font-size: 0.8rem;
+  color: var(--color-muted);
+}
+
+.dashboard-item-subject {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.dashboard-item-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 0.9rem;
+}
+
+/* Replies can be long: the first lines are enough here. */
+.dashboard-item-clip {
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dashboard-read {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border-radius: var(--radius-btn);
+}
+
+/* *** AKTUELL *** */
+.dashboard-date {
+  flex-shrink: 0;
+  width: 7.5rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  padding-top: 0.1rem;
+}
+
+.dashboard-today .dashboard-date {
+  font-weight: 600;
+}
+
+.dashboard-kind {
+  flex-shrink: 0;
+  width: 6rem;
+  font-size: 0.75rem;
+  padding: 0.1rem var(--space-2);
+  border-radius: var(--radius-sm);
+  text-align: center;
+  color: var(--color-text);
+}
+
+.dashboard-kind-todo {
+  background-color: var(--marker-to-do);
+}
+
+.dashboard-kind-ziel {
+  background-color: var(--marker-green);
+}
+
+.dashboard-kind-traktandum {
+  background-color: var(--marker-blue);
+}
+
+/* *** MOBILE *** */
+@media (max-width: 768px) {
+  .dashboard-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-upcoming {
+    flex-wrap: wrap;
+  }
+
+  .dashboard-date {
+    width: auto;
+  }
+}

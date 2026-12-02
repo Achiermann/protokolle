@@ -59,7 +59,12 @@ export default function Sidebar({
   useEntriesSync(isProtokolle);
   useRealtimeSync(isProtokolle);
 
-  const TITLES = { p: "protokolle", f: "finanzen", b: "booking" };
+  const TITLES = {
+    p: "protokolle",
+    f: "finanzen",
+    b: "booking",
+    d: "dashboard",
+  };
   const title = TITLES[activeApp] || TITLES.p;
 
   // Open marker-todos across all entries; a multi-member marker counts once
@@ -135,7 +140,7 @@ export default function Sidebar({
   return (
     <>
       <aside
-        className={`sidebar ${activeApp === "f" ? "sidebar-finanzen" : ""} ${activeApp === "b" ? "sidebar-booking" : ""} ${isOpen ? "sidebar-open" : ""}`}
+        className={`sidebar ${activeApp === "f" ? "sidebar-finanzen" : ""} ${activeApp === "b" ? "sidebar-booking" : ""} ${activeApp === "d" ? "sidebar-dashboard" : ""} ${isOpen ? "sidebar-open" : ""}`}
       >
         <h2 className="sidebar-title">{title}</h2>
 

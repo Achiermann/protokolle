@@ -13,7 +13,7 @@ export const useMailoutStore = create((set, get) => ({
   accountLoaded: false,
   // Booking › Auswahl: what the mailbox says per project × venue —
   // { project_id, venue_id, sent_at, sent_count, reply_at, reply_from,
-  //   reply_subject, reply_text } (booking_venue_mail rows).
+  //   reply_subject, reply_text, reply_seen_at } (booking_venue_mail rows).
   venueMail: [],
   // Projects already read back from the mailbox in this page load.
   syncedProjects: [],
@@ -111,6 +111,31 @@ export const useMailoutStore = create((set, get) => ({
         ],
       }));
     }
+  },
+
+  // The venue's reply was read (its info box in Auswahl was opened): it
+  // leaves Dashboard › Neue Mitteilungen. Fire and forget.
+  markReplySeen: (projectId, venueId) => {
+    const row = get().venueMail.find(
+      (r) => r.project_id === projectId && r.venue_id === venueId,
+    );
+    if (
+      !row?.reply_at ||
+      (row.reply_seen_at &&
+        Date.parse(row.reply_seen_at) >= Date.parse(row.reply_at))
+    )
+      return;
+    const now = new Date().toISOString();
+    set((state) => ({
+      venueMail: state.venueMail.map((r) =>
+        r === row ? { ...r, reply_seen_at: now } : r,
+      ),
+    }));
+    request("/api/dashboard", "POST", {
+      kind: "reply",
+      project_id: projectId,
+      venue_id: venueId,
+    }).catch(() => {});
   },
 
   resetMailout: () =>

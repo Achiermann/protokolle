@@ -366,13 +366,17 @@ export default function BookingProjects({
         : { ...prev, [venueId]: { ...prev[venueId], [field]: cut } },
     );
   }, []);
-  const toggleExpanded = (venueId) =>
+  const toggleExpanded = (venueId) => {
+    // Opening the box shows the Letzte Antwort: it counts as read.
+    if (isIntern && !expandedVenues.has(venueId) && project?.id)
+      useMailoutStore.getState().markReplySeen(project.id, venueId);
     setExpandedVenues((prev) => {
       const next = new Set(prev);
       if (next.has(venueId)) next.delete(venueId);
       else next.add(venueId);
       return next;
     });
+  };
 
   // Neues Mailout: every listed venue with an address starts ticked.
   const startMailout = () =>

@@ -1,13 +1,15 @@
-'use client';
+"use client";
 
-import '../../styles/app-switcher.css';
+import { LayoutDashboard } from "lucide-react";
+import "../../styles/app-switcher.css";
 
-export default function AppSwitcher({ activeApp = 'p', onAppChange }) {
+export default function AppSwitcher({ activeApp = "p", onAppChange }) {
   // *** VARIABLES ***
   const apps = [
-    { key: 'p', label: 'p', title: 'Protokoll' },
-    { key: 'f', label: 'f', title: 'Finanzen' },
-    { key: 'b', label: 'b', title: 'Booking' },
+    { key: "p", label: "p", title: "Protokoll" },
+    { key: "f", label: "f", title: "Finanzen" },
+    { key: "b", label: "b", title: "Booking" },
+    { key: "d", label: <LayoutDashboard size={18} />, title: "Dashboard" },
   ];
 
   // *** FUNCTIONS/HANDLERS ***
@@ -23,7 +25,7 @@ export default function AppSwitcher({ activeApp = 'p', onAppChange }) {
           type="button"
           title={app.title}
           aria-label={app.title}
-          className={`app-switcher-button ${activeApp === app.key ? 'active' : ''}`}
+          className={`app-switcher-button ${activeApp === app.key ? "active" : ""}`}
           onClick={() => handleClick(app.key)}
         >
           {app.label}
