@@ -1,9 +1,13 @@
 import { create } from "zustand";
 import { BOOKING_PATH, isBookingPath, withNext } from "@/lib/returnTo";
+import { clearStoreCaches } from "@/lib/storeCache";
 
 // Logging out of the Booking PWA should lead back into it after re-login.
 const loginUrl = () =>
-  withNext("/login", isBookingPath(window.location.pathname) ? BOOKING_PATH : null);
+  withNext(
+    "/login",
+    isBookingPath(window.location.pathname) ? BOOKING_PATH : null,
+  );
 
 // owner (workspace creator) and admin have full access; member sees only the
 // Booking projects they were added to.
@@ -35,6 +39,8 @@ export const useAuthStore = create((set) => ({
   },
 
   logout: async () => {
+    // Cached workspace data must not outlive the session on this browser.
+    clearStoreCaches();
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       set({ user: null, workspace: null, role: null });

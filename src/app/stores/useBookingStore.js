@@ -1,5 +1,21 @@
 import { create } from "zustand";
 import { isFresh, shareInflight } from "@/lib/shareInflight";
+import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
+
+// Store state from a /api/booking response (fetched, cached or seeded).
+const fromResponse = (data) => ({
+  venues: data.venues || [],
+  projects: data.projects || [],
+  shows: data.shows || [],
+  projectMembers: data.projectMembers || [],
+  projectVenues: data.projectVenues || [],
+  venueTags: data.venueTags || [],
+});
 
 // Client source of truth for the booking app (b): venues, booking projects
 // and shows of the active workspace, fetched together from /api/booking.
@@ -30,16 +46,12 @@ export const useBookingStore = create((set, get) => ({
       }
       const data = await response.json();
       set({
-        venues: data.venues || [],
-        projects: data.projects || [],
-        shows: data.shows || [],
-        projectMembers: data.projectMembers || [],
-        projectVenues: data.projectVenues || [],
-        venueTags: data.venueTags || [],
+        ...fromResponse(data),
         loaded: true,
         loadedAt: Date.now(),
         loading: false,
       });
+      writeStoreCache("booking", scope(), data);
     } catch (error) {
       if (silent) return;
       set({ error: error.message, loading: false });
@@ -47,8 +59,13 @@ export const useBookingStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
+  // The last known data (this or an earlier page load) shows at once.
   ensureBooking: shareInflight(() => {
     if (isFresh(get().loadedAt)) return undefined;
+    if (!get().loaded) {
+      const cached = readStoreCache("booking", scope());
+      if (cached) set({ ...fromResponse(cached), loaded: true });
+    }
     if (get().loaded) {
       return get().fetchBooking({ silent: true });
     }
@@ -56,18 +73,15 @@ export const useBookingStore = create((set, get) => ({
   }),
 
   // Data rendered into the page by the server (see app/booking/page.js).
-  seedBooking: (data) =>
+  seedBooking: (data) => {
     set({
-      venues: data.venues || [],
-      projects: data.projects || [],
-      shows: data.shows || [],
-      projectMembers: data.projectMembers || [],
-      projectVenues: data.projectVenues || [],
-      venueTags: data.venueTags || [],
+      ...fromResponse(data),
       loaded: true,
       loadedAt: Date.now(),
       loading: false,
-    }),
+    });
+    writeStoreCache("booking", scope(), data);
+  },
 
   resetBooking: () =>
     set({
@@ -239,6 +253,7 @@ export const useBookingStore = create((set, get) => ({
         const data = await response.json().catch(() => ({}));
         throw new Error(data.error?.message || "Speichern fehlgeschlagen");
       }
+      pingWorkspaceChange();
     } catch (error) {
       set({ projectMembers: previous });
       throw error;
@@ -266,6 +281,7 @@ async function patchRow(set, get, key, endpoint, id, updates) {
       throw new Error(data.error?.message || "Speichern fehlgeschlagen");
     }
     replaceRow(data.item);
+    pingWorkspaceChange();
     return data.item;
   } catch (error) {
     replaceRow(previousRow);
@@ -279,10 +295,15 @@ async function request(url, method, body) {
     headers: { "Content-Type": "application/json" },
     body: body ? JSON.stringify(body) : undefined,
   });
-  if (response.status === 204) return null;
+  // Every successful write tells the workspace's other clients to refetch.
+  if (response.status === 204) {
+    pingWorkspaceChange();
+    return null;
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     throw new Error(data.error?.message || "Speichern fehlgeschlagen");
   }
+  if (method !== "GET") pingWorkspaceChange();
   return data;
 }

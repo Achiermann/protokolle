@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
 
 // Client source of truth for workspace events ("Ziele"): scheduled goals that
 // belong to the workspace as a whole, not to a member or an entry. Mirrors
@@ -25,6 +30,7 @@ export const useEventsStore = create((set, get) => ({
       }
       const data = await response.json();
       set({ events: data.items || [], loaded: true, loading: false });
+      writeStoreCache("events", scope(), data.items || []);
     } catch (error) {
       if (silent) return;
       set({ error: error.message, loading: false });
@@ -32,7 +38,12 @@ export const useEventsStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
+  // The last known list (this or an earlier page load) shows at once.
   ensureEvents: shareInflight(() => {
+    if (!get().loaded) {
+      const cached = readStoreCache("events", scope());
+      if (cached) set({ events: cached, loaded: true });
+    }
     if (get().loaded) {
       return get().fetchEvents({ silent: true });
     }

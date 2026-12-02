@@ -48,7 +48,8 @@ export default function Sidebar({
   // Finanzen must not load them (nor members, who only see Booking).
   const isProtokolle = activeApp === "p";
   useEntriesSync(isProtokolle);
-  useRealtimeSync(isProtokolle);
+  // Live sync for every app: Booking and the Dashboard listen too.
+  useRealtimeSync(true);
 
   const TITLES = {
     p: "protokolle",

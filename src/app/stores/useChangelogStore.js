@@ -1,6 +1,24 @@
 import { create } from "zustand";
 import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
+
+// Store state from a /api/changelog response (fresh or cached).
+const fromResponse = (data) => ({
+  vorgaenge: data.vorgaenge || [],
+  comments: data.comments || [],
+  reactions: data.reactions || [],
+  seenSince: data.seen?.since ?? null,
+  ...applyPending(
+    data.seen?.ids || [],
+    data.seen?.unreadIds || [],
+    pendingReadState,
+  ),
+});
 
 // Unread comments: marked unread by hand (any comment), or written by
 // someone else after the user's `seenSince` baseline and not yet seen.
@@ -65,19 +83,8 @@ export const useChangelogStore = create((set, get) => ({
         throw new Error("Failed to fetch changelog");
       }
       const data = await response.json();
-      set({
-        vorgaenge: data.vorgaenge || [],
-        comments: data.comments || [],
-        reactions: data.reactions || [],
-        seenSince: data.seen?.since ?? null,
-        ...applyPending(
-          data.seen?.ids || [],
-          data.seen?.unreadIds || [],
-          pendingReadState,
-        ),
-        loaded: true,
-        loading: false,
-      });
+      set({ ...fromResponse(data), loaded: true, loading: false });
+      writeStoreCache("changelog", scope(), data);
     } catch (error) {
       if (silent) return;
       set({ error: error.message, loading: false });
@@ -85,7 +92,12 @@ export const useChangelogStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
+  // The last known state (this or an earlier page load) shows at once.
   ensureChangelog: shareInflight(() => {
+    if (!get().loaded) {
+      const cached = readStoreCache("changelog", scope());
+      if (cached) set({ ...fromResponse(cached), loaded: true });
+    }
     if (get().loaded) {
       return get().fetchChangelog({ silent: true });
     }

@@ -5,6 +5,8 @@ import { useTodosStore } from "../stores/useTodosStore";
 import { useEventsStore } from "../stores/useEventsStore";
 import { useProjectsStore } from "../stores/useProjectsStore";
 import { useChangelogStore } from "../stores/useChangelogStore";
+import { useBookingStore } from "../stores/useBookingStore";
+import { useDashboardStore } from "../stores/useDashboardStore";
 import {
   getSupabaseBrowserClient,
   isRealtimeConfigured,
@@ -31,7 +33,9 @@ export function useRealtimeSync(enabled = true) {
       return undefined;
     }
 
-    const refetchAll = () => {
+    // `withEntries: false` on tab focus: useEntriesSync refetches entries
+    // on focus already.
+    const refetchAll = ({ withEntries = true } = {}) => {
       // Entry edits can also create or change todos via the server-side /todo
       // marker sync, and events and projects feed the timeline; the changelog
       // feeds its sidebar badge. Only stores some view has actually loaded
@@ -40,12 +44,25 @@ export function useRealtimeSync(enabled = true) {
         const state = store.getState();
         if (state.loaded) state[fetchName]({ silent: true });
       };
-      refetch(useEntriesStore, "fetchEntries");
+      if (withEntries) refetch(useEntriesStore, "fetchEntries");
       refetch(useTodosStore, "fetchTodos");
       refetch(useEventsStore, "fetchEvents");
       refetch(useProjectsStore, "fetchProjects");
       refetch(useChangelogStore, "fetchChangelog");
+      refetch(useBookingStore, "fetchBooking");
+      // The Dashboard spans all workspaces; pings come from this one only,
+      // the focus refetch below covers the rest.
+      const dashboard = useDashboardStore.getState();
+      if (dashboard.data) dashboard.fetchDashboard().catch(() => {});
     };
+
+    // Back in the tab: whatever changed meanwhile (pings missed while the
+    // tab slept, other workspaces for the Dashboard) comes in.
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible")
+        refetchAll({ withEntries: false });
+    };
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     // Refetch on every (re)subscribe except the very first, which coincides
     // with the mount fetches from useEntriesSync / ensureTodos. A resubscribe
@@ -66,7 +83,7 @@ export function useRealtimeSync(enabled = true) {
       });
 
       channel
-        .on("broadcast", { event: "change" }, refetchAll)
+        .on("broadcast", { event: "change" }, () => refetchAll())
         .subscribe((status) => {
           if (status !== "SUBSCRIBED") return;
           if (hasSubscribedOnce) refetchAll();
@@ -78,6 +95,7 @@ export function useRealtimeSync(enabled = true) {
 
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       if (!channel) return;
       setWorkspaceChannel(null);
       supabase.removeChannel(channel);

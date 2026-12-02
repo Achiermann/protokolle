@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
 
 // Client source of truth for todos. Mirrors useEntriesStore: todos are fetched
 // from /api/todos (scoped to the active workspace by cookie) and cached here.
@@ -25,6 +30,7 @@ export const useTodosStore = create((set, get) => ({
       }
       const data = await response.json();
       set({ todos: data.items || [], loaded: true, loading: false });
+      writeStoreCache("todos", scope(), data.items || []);
     } catch (error) {
       if (silent) return;
       set({ error: error.message, loading: false });
@@ -32,7 +38,12 @@ export const useTodosStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
+  // The last known list (this or an earlier page load) shows at once.
   ensureTodos: shareInflight(() => {
+    if (!get().loaded) {
+      const cached = readStoreCache("todos", scope());
+      if (cached) set({ todos: cached, loaded: true });
+    }
     if (get().loaded) {
       return get().fetchTodos({ silent: true });
     }

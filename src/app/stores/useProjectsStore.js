@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
 
 // Client source of truth for workspace projects: named spans of time drawn as
 // bars across the top of the timeline. Mirrors useEventsStore: fetched from
@@ -24,6 +29,7 @@ export const useProjectsStore = create((set, get) => ({
       }
       const data = await response.json();
       set({ projects: data.items || [], loaded: true, loading: false });
+      writeStoreCache("projects", scope(), data.items || []);
     } catch (error) {
       if (silent) return;
       set({ error: error.message, loading: false });
@@ -31,7 +37,12 @@ export const useProjectsStore = create((set, get) => ({
   },
 
   // Spinner only on the first ever load; afterwards revalidate silently.
+  // The last known list (this or an earlier page load) shows at once.
   ensureProjects: shareInflight(() => {
+    if (!get().loaded) {
+      const cached = readStoreCache("projects", scope());
+      if (cached) set({ projects: cached, loaded: true });
+    }
     if (get().loaded) {
       return get().fetchProjects({ silent: true });
     }

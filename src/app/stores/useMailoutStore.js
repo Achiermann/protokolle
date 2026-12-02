@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { useBookingStore } from "./useBookingStore";
+import { pingWorkspaceChange } from "@/db/supabase-browser";
 
 // Booking › Mailout: Mail-Vorlagen of the workspace and the user's own
 // connected mailbox. Loaded on demand (Sidebar › Mailout, Neues Mailout).
@@ -101,6 +102,8 @@ export const useMailoutStore = create((set, get) => ({
       ],
     }));
     const changed = data.projectVenues || [];
+    // New statuses from the mailbox: the others' Auswahl should show them.
+    if (changed.length) pingWorkspaceChange();
     if (changed.length) {
       const key = (r) => `${r.project_id}:${r.venue_id}`;
       const keys = new Set(changed.map(key));

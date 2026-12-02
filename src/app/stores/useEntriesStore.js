@@ -1,6 +1,11 @@
 import { create } from "zustand";
 import { isFresh, shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
 
 export const useEntriesStore = create((set, get) => ({
   // *** VARIABLES ***
@@ -29,6 +34,7 @@ export const useEntriesStore = create((set, get) => ({
         loadedAt: Date.now(),
         loading: false,
       });
+      writeStoreCache("entries", scope(), data.items || []);
     } catch (error) {
       if (silent) return; // keep the cached entries visible on a background failure
       set({ error: error.message, loading: false });
@@ -37,8 +43,13 @@ export const useEntriesStore = create((set, get) => ({
 
   // Called by views on mount. Shows the spinner only on the first ever load;
   // afterwards it returns the cached entries instantly and revalidates silently.
+  // The last known list (this or an earlier page load) shows at once.
   ensureEntries: shareInflight(() => {
     if (isFresh(get().loadedAt)) return undefined;
+    if (!get().loaded) {
+      const cached = readStoreCache("entries", scope());
+      if (cached) set({ entries: cached, loaded: true });
+    }
     if (get().loaded) {
       return get().fetchEntries({ silent: true });
     }
@@ -46,8 +57,10 @@ export const useEntriesStore = create((set, get) => ({
   }),
 
   // Entries rendered into the page by the server (see app/page.js).
-  seedEntries: (entries) =>
-    set({ entries, loaded: true, loadedAt: Date.now(), loading: false }),
+  seedEntries: (entries) => {
+    set({ entries, loaded: true, loadedAt: Date.now(), loading: false });
+    writeStoreCache("entries", scope(), entries);
+  },
 
   // Clear the cache so the next view forces a fresh foreground load.
   // Used when switching workspace (entries are scoped per workspace).
