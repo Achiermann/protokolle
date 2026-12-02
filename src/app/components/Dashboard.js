@@ -240,7 +240,7 @@ export default function Dashboard({ onOpenMessage }) {
       {!loading && data && (
         <div className="dashboard-grid">
           {/* *** AKTUELL *** */}
-          <section className="dashboard-card">
+          <section className="dashboard-card dashboard-card-aktuell">
             <h3 className="dashboard-card-title">
               <CalendarClock size={18} className="dashboard-card-icon" />
               Aktuell
@@ -384,7 +384,7 @@ export default function Dashboard({ onOpenMessage }) {
           </section>
 
           {/* *** NEUE MITTEILUNGEN *** */}
-          <section className="dashboard-card">
+          <section className="dashboard-card dashboard-card-messages">
             <h3 className="dashboard-card-title">
               <Bell size={18} className="dashboard-card-icon" />
               Neue Mitteilungen

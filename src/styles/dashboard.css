@@ -38,13 +38,19 @@
 .dashboard {
   --dashboard-count-green: #d1fae5;
   --dashboard-count-orange: #fed7aa;
-  --dashboard-todos-bg: #fdeaea;
+  /* Card backgrounds: very light pastels — Aktuell red, Meine ToDos
+     blue, Neue Mitteilungen green. */
+  --dashboard-aktuell-bg: #fdf3f3;
+  --dashboard-todos-bg: #f0f5ff;
+  --dashboard-messages-bg: #effbf3;
 }
 
 :root[data-theme="dark"] .dashboard {
   --dashboard-count-green: #1f3d32;
   --dashboard-count-orange: #4a3426;
-  --dashboard-todos-bg: #3a2526;
+  --dashboard-aktuell-bg: #2e2424;
+  --dashboard-todos-bg: #232a36;
+  --dashboard-messages-bg: #222e27;
 }
 
 .dashboard-count {
@@ -111,14 +117,38 @@
   background-color: var(--color-row-hover);
 }
 
-/* Meine ToDos: the whole card on a light pastel red; row hover darkens it
-   a touch instead of turning white. */
+/* Each card on its own light pastel; row hover darkens it a touch instead
+   of turning white. */
+.dashboard-card-aktuell {
+  background-color: var(--dashboard-aktuell-bg);
+}
+
 .dashboard-card-todos {
   background-color: var(--dashboard-todos-bg);
 }
 
-.dashboard-card-todos .dashboard-table tbody tr:hover {
+.dashboard-card-messages {
+  background-color: var(--dashboard-messages-bg);
+}
+
+.dashboard-card-aktuell .dashboard-table tbody tr:hover,
+.dashboard-card-todos .dashboard-table tbody tr:hover,
+.dashboard-card-messages .dashboard-table tbody tr:hover {
   background-color: rgb(0 0 0 / 0.03);
+}
+
+:root[data-theme="dark"]
+  .dashboard-card-aktuell
+  .dashboard-table
+  tbody
+  tr:hover,
+:root[data-theme="dark"] .dashboard-card-todos .dashboard-table tbody tr:hover,
+:root[data-theme="dark"]
+  .dashboard-card-messages
+  .dashboard-table
+  tbody
+  tr:hover {
+  background-color: rgb(255 255 255 / 0.04);
 }
 
 .dashboard-table-check,
