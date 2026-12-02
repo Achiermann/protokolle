@@ -1,7 +1,7 @@
 /* Timeline view: the range (this month → +X months) is scaled to fill the
    frame exactly, so nothing scrolls and no past is shown. Items render as
-   vertical lines hanging from the month header, each ending in a labelled tab
-   that carries the title and the planned date. */
+   one-line labels starting at their date, marked by a coloured stripe. No
+   rounded corners anywhere on the strip. */
 
 .timeline {
   display: flex;
@@ -65,12 +65,14 @@
 
 /* --- Strip --- */
 
-/* The range is scaled to fit this box exactly, so nothing ever scrolls; the
-   hidden overflow only guards against sub-pixel rounding. */
+/* Scrolls sideways through the months (trackpad, scrollbar, or the mouse
+   wheel over the month header). */
 .timeline-frame {
-  overflow: hidden;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain;
   border: 1px solid var(--color-border-soft);
-  border-radius: var(--radius);
+  border-radius: 0;
   background-color: var(--color-bg);
 }
 
@@ -82,17 +84,33 @@
   display: flex;
 }
 
+/* Left-aligned so the bold year sits right at the start of its month. Size
+   and padding feed the full-vs-short name choice in Timeline.js. */
 .timeline-month {
   flex: none;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   border-right: 1px solid var(--color-border-soft);
   border-bottom: 1px solid var(--color-border-soft);
-  font-size: 0.75rem;
-  font-weight: 600;
-  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 400;
+  /* clip, not hidden: hidden would make the cell a scroll container and
+     break the sticky text inside it. */
+  overflow: clip;
   white-space: nowrap;
+}
+
+.timeline-month-text {
+  position: sticky;
+  left: 0;
+  padding: 0 var(--space-2);
+}
+
+.timeline-month-year {
+  margin-right: 1ch;
+  font-weight: 700;
 }
 
 /* Empty run for the item lines; its height is set inline. */
@@ -110,59 +128,57 @@
 
 /* --- Items --- */
 
-/* The line is painted in the colour class's own pastel fill — the same tone as
-   the label it ends in, so the two read as one element. That fill is light, so
-   the line is wider than a hairline to stay visible. */
-.timeline-line {
-  position: absolute;
-  width: 3px;
-  /* Centred on the day rather than starting at it, so widening on hover keeps
-     the line on its date. */
-  transform: translateX(-50%);
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  pointer-events: none;
-  z-index: 1;
-}
-
-/* The labelled end of a line: same type and rounding as an
-   .entry-list-item-topic chip. Every label has the same width (set inline)
-   and reads "dd. Titel" on one line, wrapping only when the text needs it,
-   clamped at three lines. The colour class supplies the one fill and text
-   colour the whole item uses. Width, padding, border, font size and line
-   height feed the stacking maths in Timeline.js, so change them together. */
+/* An item is a label that starts at its date. Every label has the same width
+   (set inline) and reads "dd. Titel" on exactly one line in plain black
+   Helvetica; longer text is cut off with "…". The only colour is the stripe at
+   its left edge. Width, padding, border, font size and line height feed the
+   stacking maths in Timeline.js, so change them together. The plain
+   background covers the month dividers behind it. */
 .timeline-label {
   position: absolute;
   box-sizing: border-box;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-clamp: 3;
-  padding: var(--space-1) var(--space-2);
-  /* Transparent by default and only coloured when the item is selected, so
-     the border never changes the label's size or position. */
+  padding: var(--space-1) var(--space-2) var(--space-1) 10px;
+  /* Transparent border keeps size and position identical to before; the
+     stripe sits over its left side. */
   border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  font-family:
-    "JetBrains Mono", Menlo, Monaco, "SF Mono", "Courier New", monospace;
-  font-size: 0.8rem;
-  font-weight: 600;
+  border-radius: 0;
+  background-color: var(--color-bg);
+  font-size: 0.9rem;
+  font-weight: 400;
   text-align: left;
   line-height: 1.25;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
   cursor: pointer;
   z-index: 2;
 }
 
-/* Mirror .main-content .forderbereiche-tile: the global `.main-content *`
-   rule ties with .timeline-label on specificity, so the mono face only wins
-   reliably at this higher specificity. The width estimate in Timeline.js
-   assumes monospace metrics, so this must stay. */
-.main-content .timeline-label,
+/* Higher specificity so the face and black text beat the global
+   `.main-content *` rule and the colour class's text colour. */
+.main-content .timeline-label {
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  color: var(--color-text);
+}
+
+/* The item's colour, from its colour class: the stronger text tone of the
+   class rather than its pastel fill, so a thin stripe still reads. It is
+   centred on the date (the label starts 2px left of it). */
+.timeline-label-stripe {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  left: -2px;
+  width: 4px;
+}
+
+.main-content .timeline-label-stripe {
+  background-color: currentColor;
+}
+
 .main-content .timeline-project {
-  font-family:
-    "JetBrains Mono", Menlo, Monaco, "SF Mono", "Courier New", monospace;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  color: var(--color-text);
 }
 
 .timeline-ziel-color {
@@ -182,22 +198,16 @@
   text-decoration: line-through;
 }
 
-/* Marks the item whose row was clicked in the overview. Hovering a label does
-   nothing on purpose. */
-.timeline-item-hot .timeline-line {
-  width: 5px;
-}
-
+/* Marks the item whose row was clicked in the overview, in the same grey as
+   the selected overview row. Hovering a label does nothing on purpose. */
 .timeline-item-hot .timeline-label {
-  border-color: currentColor;
+  background-color: var(--btn-bg-hover);
 }
 
 /* --- Projects --- */
 
-/* A project is a bar across its span in the band under the month header,
-   in the one project colour and labelled inside, styled like an item label. A
-   side cut off by the visible range loses its rounding, so the bar reads as
-   continuing past the edge. */
+/* A project is a square-cornered bar across its span in the band under the
+   month header, in the one project colour and labelled inside. */
 .timeline-project {
   position: absolute;
   box-sizing: border-box;
@@ -205,11 +215,10 @@
   align-items: center;
   padding: 0 var(--space-2);
   border: 2px solid transparent;
-  border-radius: var(--radius-sm);
-  font-family:
-    "JetBrains Mono", Menlo, Monaco, "SF Mono", "Courier New", monospace;
-  font-size: 0.8rem;
-  font-weight: 600;
+  border-radius: 0;
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.9rem;
+  font-weight: 400;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -229,16 +238,6 @@
   background-color: #2f3640;
 }
 
-.timeline-project-clipped-start {
-  border-top-left-radius: 0;
-  border-bottom-left-radius: 0;
-}
-
-.timeline-project-clipped-end {
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-
 /* Marks the project whose edit popover is open. */
 .timeline-project-hot {
   border-color: currentColor;
@@ -248,11 +247,23 @@
 
 /* Starts below the month header (`top` is set inline) so it never crosses the
    month names, and sits behind the item lines and labels. */
+/* A pastel red of its own rather than --color-error, so the marker stays
+   recognisably red without shouting. */
+.timeline {
+  --timeline-today: #f4a6a6;
+  --timeline-today-text: #9b3b3b;
+}
+
+:root[data-theme="dark"] .timeline {
+  --timeline-today: #b86b6b;
+  --timeline-today-text: #fff;
+}
+
 .timeline-today-line {
   position: absolute;
   bottom: 0;
   width: 2px;
-  background-color: var(--color-error);
+  background-color: var(--timeline-today);
   pointer-events: none;
   z-index: 0;
 }
@@ -264,9 +275,9 @@
   padding: 0 var(--space-1);
   font-size: 0.6rem;
   font-weight: 700;
-  color: #fff;
-  background-color: var(--color-error);
-  border-radius: var(--radius-sm);
+  color: var(--timeline-today-text);
+  background-color: var(--timeline-today);
+  border-radius: 0;
 }
 
 /* --- Ziel popover --- */

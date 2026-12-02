@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   ChevronUp,
@@ -24,36 +24,42 @@ import "../../styles/timeline.css";
 import "../../styles/entry-list.css";
 import DateInput from "./DateInput";
 
-// The range (this month → +X months) always fills the frame's width exactly,
-// so the strip never scrolls; the past isn't drawn at all and lives in the
-// overview's "Vergangen" section instead. The scale is deliberately coarse: a
+// The strip spans a year back to three years ahead and scrolls sideways; the
+// scope (this month → +X months) sets how much of it fills the frame, and
+// the view opens on the current month. The scale is deliberately coarse: a
 // month header and one divider per month, nothing finer — a line's exact date
 // is written on its label, not read off the strip.
 const MIN_SCOPE = 3;
 const MAX_SCOPE = 24;
 const SCOPE_STEP = 3;
 const DEFAULT_SCOPE = 3;
+// How far the strip can be scrolled: a year back, three years ahead.
+const PAST_MONTHS = 12;
+const FUTURE_MONTHS = 36;
+const AVG_MONTH_DAYS = 30.44;
 
-// Vertical layout: the month header on top, then open space the item lines
-// run through, then the zone where each line ends in its labelled tab.
-const LINE_RUN_HEIGHT = 150;
-const MONTHS_ROW_H = 24;
+// Vertical layout: the month header on top, the project band, a small gap,
+// then the zone of item labels.
+const LABEL_ZONE_GAP = 8;
+const MONTHS_ROW_H = 36;
+// Month header text: 0.95rem mono (~9.2px per character) with --space-2
+// padding each side; used to pick full or short names. Keep in step with
+// .timeline-month in timeline.css.
+const MONTH_CHAR_PX = 9.2;
+const MONTH_CHROME_X = 2 * 8;
 // Projects sit in a band right under the month header, one bar per project;
 // overlapping projects stack into extra rows. Item lines run through the band
 // behind the bars, so it never reads as an empty strip.
 const PROJECT_BAR_H = 22;
 const PROJECT_ROW_GAP = 4;
-// Every label tab has the same width and reads "dd. Titel" on one line; it
-// only wraps when the text doesn't fit, up to LABEL_MAX_LINES. Keep these in
-// step with .timeline-label in timeline.css: 0.8rem mono at line-height 1.25
-// (16px per line, ~7.8px per character), --space-1 / --space-2 padding and a
-// 2px border.
+// Every label has the same width, starts at its date with a coloured stripe
+// and reads "dd. Titel" on exactly one line, cut off with "…" when longer.
+// Keep these in step with .timeline-label in timeline.css: 0.9rem at
+// line-height 1.25 (18px per line), --space-1 padding and a 2px border.
 const LABEL_WIDTH = 176;
-const LABEL_LINE_PX = 16;
-const LABEL_CHROME_X = 2 * 8 + 2 * 2;
+const LABEL_LINE_PX = 18;
 const LABEL_CHROME_Y = 2 * 4 + 2 * 2;
-const LABEL_MAX_LINES = 3;
-const LABEL_CHARS_PER_LINE = Math.floor((LABEL_WIDTH - LABEL_CHROME_X) / 7.8);
+const LABEL_HEIGHT = LABEL_LINE_PX + LABEL_CHROME_Y;
 // Space kept between stacked labels, and between labels side by side.
 const LABEL_GAP_Y = 4;
 const LABEL_GAP_X = 8;
@@ -137,25 +143,6 @@ const formatDate = (iso) =>
 // A label's text: the day of the month in front of the title, e.g.
 // "05. Tour-Budget". The month is already given by the strip's header.
 const labelText = (item) => `${item.iso.slice(8, 10)}. ${item.title || ""}`;
-
-// How many lines `text` takes in a label, by greedy word wrap at the label's
-// character width (a word longer than a line is broken mid-word, as the CSS
-// `overflow-wrap: anywhere` does). Capped where the CSS line clamp cuts off.
-const countLabelLines = (text) => {
-  let lines = 1;
-  let used = 0;
-  for (const word of text.split(/\s+/).filter(Boolean)) {
-    const need = used === 0 ? word.length : used + 1 + word.length;
-    if (need <= LABEL_CHARS_PER_LINE) {
-      used = need;
-      continue;
-    }
-    if (used > 0) lines += 1;
-    lines += Math.floor((word.length - 1) / LABEL_CHARS_PER_LINE);
-    used = ((word.length - 1) % LABEL_CHARS_PER_LINE) + 1;
-  }
-  return Math.min(lines, LABEL_MAX_LINES);
-};
 
 // Same member colour hash + display casing as the ToDo table.
 const normalizeMemberKey = (name) => (name || "").trim().toLowerCase();
@@ -263,23 +250,81 @@ export default function Timeline({ onOpenEntry }) {
     return () => observer.disconnect();
   }, []);
 
-  // Whole months, no past: the 1st of the current month through the last day
-  // of the month `scope` ahead, so the month header never shows a partial
-  // month. Anything already behind us lives in the overview's "Vergangen"
-  // section instead.
+  // Whole months from PAST_MONTHS back to FUTURE_MONTHS ahead, so the month
+  // header never shows a partial month. The strip scrolls sideways through
+  // this range; `scope` only sets how many months fit the frame at once.
   const range = useMemo(() => {
-    const start = new Date(today.getFullYear(), today.getMonth(), 1);
+    const start = new Date(
+      today.getFullYear(),
+      today.getMonth() - PAST_MONTHS,
+      1,
+    );
     const end = new Date(
       today.getFullYear(),
-      today.getMonth() + scopeMonths + 1,
+      today.getMonth() + FUTURE_MONTHS + 1,
       0,
     );
     return { start, end, totalDays: dayDiff(start, end) + 1 };
-  }, [today, scopeMonths]);
+  }, [today]);
+  // Day index of the 1st of the current month: where the view opens.
+  const currentMonthIndex = useMemo(
+    () =>
+      dayDiff(range.start, new Date(today.getFullYear(), today.getMonth(), 1)),
+    [range, today],
+  );
 
-  // The whole range fits the viewport exactly, so the strip never scrolls.
-  const pxPerDay = viewWidth > 0 ? viewWidth / range.totalDays : 4;
+  // The frame shows the current month plus `scope` more, at an average
+  // month length, and the strip is as wide as the whole range at that scale.
+  const visibleDays = (scopeMonths + 1) * AVG_MONTH_DAYS;
+  const pxPerDay = viewWidth > 0 ? viewWidth / visibleDays : 4;
   const stripWidth = range.totalDays * pxPerDay;
+
+  // The day at the frame's left edge, kept across zoom and resize so the
+  // view doesn't jump. Starts at the current month.
+  const leftDayRef = useRef(null);
+  // Same day as state, rounded, so the header knows which month is leftmost
+  // and can put the year there.
+  const [leftDay, setLeftDay] = useState(currentMonthIndex);
+  useLayoutEffect(() => {
+    const el = stripRef.current;
+    if (!el || viewWidth === 0) return;
+    if (leftDayRef.current === null) leftDayRef.current = currentMonthIndex;
+    el.scrollLeft = leftDayRef.current * pxPerDay;
+  }, [pxPerDay, viewWidth, currentMonthIndex]);
+
+  const handleStripScroll = () => {
+    const el = stripRef.current;
+    if (!el || viewWidth === 0) return;
+    leftDayRef.current = el.scrollLeft / pxPerDay;
+    setLeftDay(Math.round(leftDayRef.current));
+    // Popovers are placed in viewport coordinates and would drift off their
+    // item, so they close once the strip moves.
+    setEditingZiel(null);
+    setEditingProject(null);
+  };
+
+  // A vertical mouse wheel over the month header scrolls through the
+  // months. Only there, so the wheel over the rest still scrolls the page.
+  // Attached natively because React's wheel listener is passive.
+  const monthsRef = useRef(null);
+  useEffect(() => {
+    const header = monthsRef.current;
+    const el = stripRef.current;
+    if (!header || !el) return undefined;
+    const onWheel = (e) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    header.addEventListener("wheel", onWheel, { passive: false });
+    return () => header.removeEventListener("wheel", onWheel);
+  }, []);
+
+  const scrollToToday = () => {
+    const el = stripRef.current;
+    if (!el) return;
+    el.scrollTo({ left: currentMonthIndex * pxPerDay, behavior: "smooth" });
+  };
 
   const months = useMemo(() => {
     const out = [];
@@ -353,8 +398,6 @@ export default function Timeline({ onOpenEntry }) {
         row,
         left: from * pxPerDay,
         width: (to - from + 1) * pxPerDay,
-        clippedStart: bar.startIndex < 0,
-        clippedEnd: bar.endIndex > lastIndex,
       };
     });
     return { projectBars: bars, projectRowCount: rowEnds.length };
@@ -422,17 +465,17 @@ export default function Timeline({ onOpenEntry }) {
         a.iso.localeCompare(b.iso) || (a.title || "").localeCompare(b.title),
     );
 
-    // Labels differ in height (one line unless the text wraps), so they're
-    // stacked by pixel offset rather than in fixed lanes: each goes to the
-    // highest spot where it clears every label it overlaps horizontally.
+    // Labels are stacked by pixel offset: each goes to the highest spot
+    // where it clears every label it overlaps horizontally.
     const stacked = [];
     const placed = list.map((item) => {
       const x = (item.index + 0.5) * pxPerDay;
       const text = labelText(item);
-      const labelHeight =
-        countLabelLines(text) * LABEL_LINE_PX + LABEL_CHROME_Y;
+      const labelHeight = LABEL_HEIGHT;
+      // The stripe at the label's left edge marks the date, so the label
+      // starts there; only near the right end is it pulled back in.
       const labelLeft = Math.min(
-        Math.max(x - LABEL_WIDTH / 2, 0),
+        Math.max(x - 2, 0),
         Math.max(stripWidth - LABEL_WIDTH, 0),
       );
       const neighbours = stacked.filter(
@@ -460,7 +503,7 @@ export default function Timeline({ onOpenEntry }) {
     const zoneHeight = Math.max(0, ...stacked.map((o) => o.bottom)) + 8;
     return {
       items: placed,
-      labelZoneHeight: Math.max(zoneHeight, LABEL_LINE_PX + LABEL_CHROME_Y + 8),
+      labelZoneHeight: Math.max(zoneHeight, LABEL_HEIGHT + 8),
     };
   }, [todos, events, entries, activeTypes, range, pxPerDay, stripWidth]);
 
@@ -522,7 +565,7 @@ export default function Timeline({ onOpenEntry }) {
     // Rect space -> zoomed CSS px (engines differ, see lib/appZoom.js).
     const s = getRectScale(el);
     const viewportW = getViewportCssWidth();
-    const anchorX = rect ? rect.left / s + item.x : 0;
+    const anchorX = rect ? rect.left / s + item.x - el.scrollLeft : 0;
     setEditingZiel({
       id: item.event.id,
       title: item.event.title,
@@ -692,6 +735,13 @@ export default function Timeline({ onOpenEntry }) {
   // two don't fight over the same click.
   const handleRowClick = (item) => {
     setSelectedKey(item.key);
+    // Bring the item into view when it is scrolled off the strip.
+    const el = stripRef.current;
+    if (!el) return;
+    const x = (dayDiff(range.start, parseIsoDate(item.iso)) + 0.5) * pxPerDay;
+    if (x < el.scrollLeft || x + LABEL_WIDTH > el.scrollLeft + el.clientWidth) {
+      el.scrollTo({ left: x - el.clientWidth / 3, behavior: "smooth" });
+    }
   };
 
   const renderRow = (item) => {
@@ -809,6 +859,9 @@ export default function Timeline({ onOpenEntry }) {
 
       <div className="timeline-filter-row">
         <div className="timeline-controls">
+          <button type="button" className="secondary" onClick={scrollToToday}>
+            Heute
+          </button>
           <button
             type="button"
             className="secondary"
@@ -983,32 +1036,62 @@ export default function Timeline({ onOpenEntry }) {
         </p>
       )}
 
-      <div className="timeline-frame" ref={stripRef}>
+      <div
+        className="timeline-frame"
+        ref={stripRef}
+        onScroll={handleStripScroll}
+      >
         <div className="timeline-strip" style={{ width: stripWidth }}>
-          <div className="timeline-months" style={{ height: MONTHS_ROW_H }}>
+          <div
+            className="timeline-months"
+            ref={monthsRef}
+            style={{ height: MONTHS_ROW_H }}
+          >
             {months.map((m) => {
               const width = m.dayCount * pxPerDay;
+              // The year leads the leftmost visible month and every January,
+              // in bold; all other months show just their name.
+              const isLeftmost =
+                m.startIndex <= leftDay && leftDay < m.startIndex + m.dayCount;
+              const showYear = isLeftmost || m.month === 0;
+              const fits = (chars) =>
+                chars * MONTH_CHAR_PX + MONTH_CHROME_X <= width;
+              const yearText =
+                showYear && !fits(5 + MONTH_SHORT[m.month].length)
+                  ? `’${String(m.year).slice(2)}`
+                  : String(m.year);
+              const yearChars = showYear ? yearText.length + 1 : 0;
+              const name = fits(yearChars + MONTH_NAMES[m.month].length)
+                ? MONTH_NAMES[m.month]
+                : MONTH_SHORT[m.month];
               return (
                 <div
                   key={`${m.year}-${m.month}`}
                   className="timeline-month"
                   style={{ width }}
                 >
-                  {width >= 110
-                    ? `${MONTH_NAMES[m.month]} ${m.year}`
-                    : `${MONTH_SHORT[m.month]} ${String(m.year).slice(2)}`}
+                  {/* Sticky, so a month cut off at the left edge keeps its
+                      name (and year) in view. */}
+                  <span className="timeline-month-text">
+                    {showYear && (
+                      <strong className="timeline-month-year">
+                        {yearText}
+                      </strong>
+                    )}
+                    {name}
+                  </span>
                 </div>
               );
             })}
           </div>
 
-          {/* The body is plain empty space the item lines run through; the
-              only thing drawn in it is one divider per month, hanging off the
-              strip so it reaches all the way down past the labels. */}
+          {/* The body is plain space for the project band and the labels;
+              the only thing drawn in it is one divider per month, hanging off
+              the strip so it reaches all the way down past the labels. */}
           <div
             className="timeline-body"
             style={{
-              height: projectBandHeight + LINE_RUN_HEIGHT + labelZoneHeight,
+              height: projectBandHeight + LABEL_ZONE_GAP + labelZoneHeight,
             }}
           />
           {months.map((m) => (
@@ -1025,7 +1108,7 @@ export default function Timeline({ onOpenEntry }) {
               key={bar.project.key}
               role="button"
               tabIndex={0}
-              className={`timeline-project timeline-project-color${bar.clippedStart ? " timeline-project-clipped-start" : ""}${bar.clippedEnd ? " timeline-project-clipped-end" : ""}${editingProject?.key === bar.project.key ? " timeline-project-hot" : ""}`}
+              className={`timeline-project timeline-project-color${editingProject?.key === bar.project.key ? " timeline-project-hot" : ""}`}
               style={{
                 left: bar.left,
                 width: bar.width,
@@ -1051,12 +1134,11 @@ export default function Timeline({ onOpenEntry }) {
           {items.map((item) => {
             const colorClass = itemColorClass(item);
             const hot = selectedKey === item.key;
-            // Lines start right under the month header and pass behind the
-            // project bars; their labels still hang below the band.
-            const lineTop = MONTHS_ROW_H;
-            const lineHeight =
-              projectBandHeight + LINE_RUN_HEIGHT + item.labelOffset + 10;
-            const labelTop = lineTop + lineHeight - 2;
+            const labelTop =
+              MONTHS_ROW_H +
+              projectBandHeight +
+              LABEL_ZONE_GAP +
+              item.labelOffset;
             const tooltip = [
               item.title,
               item.type === "todo"
@@ -1078,16 +1160,12 @@ export default function Timeline({ onOpenEntry }) {
                 key={item.key}
                 className={`${isDone(item) ? "timeline-item-done" : ""}${hot ? " timeline-item-hot" : ""}`}
               >
-                <div
-                  className={`timeline-line ${colorClass}`}
-                  style={{ left: item.x, top: lineTop, height: lineHeight }}
-                />
                 {/* Deliberately not a <button>: the global button:hover fill
-                    would override the label's own colour on hover. */}
+                    would override the label's own look on hover. */}
                 <div
                   role="button"
                   tabIndex={0}
-                  className={`timeline-label ${colorClass}`}
+                  className="timeline-label"
                   style={{
                     left: item.labelLeft,
                     top: labelTop,
@@ -1102,6 +1180,10 @@ export default function Timeline({ onOpenEntry }) {
                     }
                   }}
                 >
+                  <span
+                    className={`timeline-label-stripe ${colorClass}`}
+                    aria-hidden="true"
+                  />
                   {item.text}
                 </div>
               </div>
