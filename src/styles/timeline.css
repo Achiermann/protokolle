@@ -170,6 +170,7 @@
   bottom: -2px;
   left: -2px;
   width: 8px;
+  border-radius: 2px;
 }
 
 /* A todo shared by several members: neutral, since no one member's colour
@@ -224,7 +225,7 @@
   align-items: center;
   padding: 0 var(--space-2);
   border: 2px solid transparent;
-  border-radius: 0;
+  border-radius: 3px;
   font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
   font-size: 0.9rem;
   font-weight: 400;
@@ -238,13 +239,13 @@
 /* Slate: a hue no topic, member or Ziel colour uses, so projects never get
    mistaken for a traktandum or todo. */
 .timeline-project-color {
-  color: #4f5d70;
-  background-color: #e2e8f0;
+  color: #8a5a1c; /* pastel yellow-orange */
+  background-color: #fde3b5;
 }
 
 :root[data-theme="dark"] .timeline-project-color {
-  color: #b4c0d0;
-  background-color: #2f3640;
+  color: #e8bf80;
+  background-color: #4a3820;
 }
 
 /* Marks the project whose edit popover is open. */

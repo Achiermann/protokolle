@@ -41,7 +41,7 @@ const AVG_MONTH_DAYS = 30.44;
 
 // Vertical layout: the month header on top, the project band, a small gap,
 // then the zone of item labels.
-const LABEL_ZONE_GAP = 8;
+const LABEL_ZONE_GAP = 12;
 const MONTHS_ROW_H = 36;
 // Month header text: 0.95rem mono (~9.2px per character) with --space-2
 // padding each side; used to pick full or short names. Keep in step with
@@ -52,7 +52,7 @@ const MONTH_CHROME_X = 2 * 8;
 // overlapping projects stack into extra rows. Item lines run through the band
 // behind the bars, so it never reads as an empty strip.
 const PROJECT_BAR_H = 22;
-const PROJECT_ROW_GAP = 4;
+const PROJECT_ROW_GAP = 8;
 // A label starts at its date with a coloured stripe and reads "dd. Titel" on
 // exactly one line. Stacking reserves LABEL_WIDTH per label; a label then
 // grows to LABEL_MAX_WIDTH (about ten digits more) unless the next label on
@@ -67,7 +67,7 @@ const LABEL_LINE_PX = 18;
 const LABEL_CHROME_Y = 2 * 4 + 2 * 2;
 const LABEL_HEIGHT = LABEL_LINE_PX + LABEL_CHROME_Y;
 // Space kept between stacked labels, and between labels side by side.
-const LABEL_GAP_Y = 4;
+const LABEL_GAP_Y = 8;
 const LABEL_GAP_X = 8;
 // Keep in step with .timeline-ziel-popover's width in timeline.css.
 const POPOVER_WIDTH = 280;
