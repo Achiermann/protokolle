@@ -138,6 +138,12 @@
   margin-left: var(--space-3);
 }
 
+/* "erstellt von <Name>" label: as long as it needs (the name is already
+   shortened), not capped like the topic labels. */
+.entry-list-item-topic.entry-list-creator-label {
+  max-width: none;
+}
+
 .entry-list-item-topic {
   font-size: 0.8rem;
   font-weight: 600;
@@ -905,6 +911,18 @@
 /* "Posteingang / Aktuelles Meeting" title: more room above and below. */
 .grouped-list-traktanden-section-posteingang .settings-section-title {
   margin: var(--space-5) 0;
+  font-weight: 700;
+}
+
+/* …and no label fill, flush left. :root outranks the colour classes,
+   dark-mode ones included. */
+:root
+  .main-content
+  .grouped-list-traktanden-section-posteingang
+  .settings-section-label {
+  background-color: transparent;
+  padding-left: 0;
+  padding-right: 0;
 }
 
 /* The unfolded editor keeps the card look instead of the grouped list's

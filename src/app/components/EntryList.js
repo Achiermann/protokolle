@@ -462,16 +462,14 @@ export default function EntryList({
         {(entry.created_by_name || entry.scheduled) && (
           <span className="entry-list-item-creator">
             {entry.created_by_name && (
-              <>
-                erstellt von{" "}
-                {/* Same name label as the ToDo list's Für column. */}
-                <span
-                  className={`entry-list-item-topic member-label ${memberColorClass(entry.created_by_name)}`}
-                  title={entry.created_by_name}
-                >
-                  {formatMemberLabel(entry.created_by_name)}
-                </span>
-              </>
+              // "erstellt von <Name>" as one label, in the member's colour
+              // and short name (as in the ToDo list's Für column).
+              <span
+                className={`entry-list-item-topic entry-list-creator-label ${memberColorClass(entry.created_by_name)}`}
+                title={`erstellt von ${entry.created_by_name}`}
+              >
+                erstellt von {formatMemberLabel(entry.created_by_name)}
+              </span>
             )}
             {entry.created_by_name && entry.scheduled && ", "}
             {entry.scheduled && `geplant auf ${formatDate(entry.scheduled)}`}
