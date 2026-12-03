@@ -5,6 +5,8 @@
 //
 //   { kind: "changelog", vorgangId, commentId }
 //   { kind: "booking", projectId, venueId, past }
+//   { kind: "view", view, entryId? }  — a Protokolle view (Aktuell / Meine
+//                                       ToDos rows), optionally an entry to open
 
 const KEY = "dashboard-jump";
 

@@ -15,8 +15,29 @@ import "../../styles/dashboard.css";
 //   Neue Mitteilungen   — unread changelog comments and Booking replies;
 //                         a click opens the spot (onOpenMessage, lib/jump)
 //   Aktuell             — todos, Ziele and Traktanden due in the next 7 days
+// Every row opens its spot: a ToDo → Meine ToDos, a Ziel → Timeline, a
+// Traktandum → its row (Alle / Offene Traktanden), in the row's workspace.
 
 const KIND_LABELS = { todo: "ToDo", ziel: "Ziel", traktandum: "Traktandum" };
+
+// Where an Aktuell row leads (see lib/jump, kind "view").
+const upcomingTarget = (item) => {
+  if (item.kind === "ziel") return { kind: "view", view: "timeline" };
+  if (item.kind === "traktandum")
+    return {
+      kind: "view",
+      view: item.has_content ? "list" : "unbearbeitet",
+      entryId: item.id,
+    };
+  return { kind: "view", view: "todo-mine" };
+};
+
+// Row clicks navigate, except on the row's own controls (checkbox, title
+// button, text field, date) and inside the date picker, which React portals
+// but still bubbles here.
+const isRowClick = (e) =>
+  e.currentTarget.contains(e.target) &&
+  !e.target.closest("input, button, a, select, textarea");
 
 const formatDate = (iso) =>
   new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("de-CH", {
@@ -107,6 +128,7 @@ export default function Dashboard({ onOpenMessage }) {
             id: next.id,
             title: next.title,
             date: next.scheduled,
+            workspace_id: next.workspace_id,
             workspace_name: next.workspace_name,
           });
           upcoming.sort((a, b) =>
@@ -243,7 +265,7 @@ export default function Dashboard({ onOpenMessage }) {
               </p>
             )}
             {upcoming.length > 0 && (
-              <table className="dashboard-table dashboard-table-todos">
+              <table className="dashboard-table dashboard-table-aktuell">
                 <thead>
                   <tr>
                     <th className="dashboard-table-workspace table-header-cell">
@@ -262,8 +284,11 @@ export default function Dashboard({ onOpenMessage }) {
                   {upcoming.map((item) => (
                     <tr
                       key={`${item.kind}:${item.id}`}
-                      className={
+                      className={`dashboard-table-link ${
                         item.date === data.today ? "dashboard-today" : ""
+                      }`}
+                      onClick={() =>
+                        onOpenMessage?.(upcomingTarget(item), item.workspace_id)
                       }
                     >
                       <td className="dashboard-table-workspace">
@@ -308,12 +333,24 @@ export default function Dashboard({ onOpenMessage }) {
                     <th className="dashboard-table-todo table-header-cell">
                       ToDo
                     </th>
-                    <th className="table-header-cell">Geplant</th>
+                    <th className="dashboard-table-geplant table-header-cell">
+                      Geplant
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {todos.map((todo) => (
-                    <tr key={todo.id}>
+                    <tr
+                      key={todo.id}
+                      className="dashboard-table-link"
+                      onClick={(e) => {
+                        if (!isRowClick(e)) return;
+                        onOpenMessage?.(
+                          { kind: "view", view: "todo-mine" },
+                          todo.workspace_id,
+                        );
+                      }}
+                    >
                       <td className="dashboard-table-check">
                         <input
                           type="checkbox"

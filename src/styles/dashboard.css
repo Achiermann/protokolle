@@ -38,11 +38,12 @@
 .dashboard {
   --dashboard-count-green: #d1fae5;
   --dashboard-count-orange: #fed7aa;
-  /* Card backgrounds: very light pastels — Aktuell red, Meine ToDos
-     blue, Neue Mitteilungen green. */
+  /* Title-row backgrounds: very light pastels — Aktuell red, Meine ToDos
+     blue, Neue Mitteilungen green. The card body is a very light grey. */
   --dashboard-aktuell-bg: #fdf3f3;
   --dashboard-todos-bg: #f0f5ff;
   --dashboard-messages-bg: #effbf3;
+  --dashboard-card-bg: #fcfcfc;
 }
 
 :root[data-theme="dark"] .dashboard {
@@ -51,6 +52,7 @@
   --dashboard-aktuell-bg: #2e2424;
   --dashboard-todos-bg: #232a36;
   --dashboard-messages-bg: #222e27;
+  --dashboard-card-bg: #272727;
 }
 
 .dashboard-count {
@@ -113,17 +115,46 @@
   border-bottom: none;
 }
 
-/* Each card on its own light pastel, rows included. */
+/* Card body in a very light grey; only the title row (icon, title, count /
+   hint) carries the card's pastel, as a band across the full card width.
+   Card padding moves onto title, text and cells so they line up with it. */
+.dashboard-card {
+  --dashboard-accent: transparent;
+  background-color: var(--dashboard-card-bg);
+  overflow: hidden;
+  padding: 0 0 var(--space-3);
+}
+
 .dashboard-card-aktuell {
-  background-color: var(--dashboard-aktuell-bg);
+  --dashboard-accent: var(--dashboard-aktuell-bg);
 }
 
 .dashboard-card-todos {
-  background-color: var(--dashboard-todos-bg);
+  --dashboard-accent: var(--dashboard-todos-bg);
 }
 
 .dashboard-card-messages {
-  background-color: var(--dashboard-messages-bg);
+  --dashboard-accent: var(--dashboard-messages-bg);
+}
+
+.dashboard-card-title {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  background-color: var(--dashboard-accent);
+}
+
+.dashboard-card .dashboard-muted {
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.main-content .dashboard-table th:first-child,
+.main-content .dashboard-table td:first-child {
+  padding-left: var(--space-4);
+}
+
+.main-content .dashboard-table th:last-child,
+.main-content .dashboard-table td:last-child {
+  padding-right: var(--space-4);
 }
 
 /* Row hover darkens the pastel a touch (lightens it in dark mode). */
@@ -147,10 +178,15 @@
 }
 
 /* Meine ToDos: as wide as its content — the longest ToDo sets the ToDo
-   column, Geplant follows right after it with a little margin. */
+   column, Geplant follows right after it with a little margin. Each ToDo
+   stays on one line. */
 .dashboard-table-todos {
   width: auto;
   max-width: 100%;
+}
+
+.dashboard-table-todos .dashboard-table-todo {
+  white-space: nowrap;
 }
 
 .main-content .dashboard-table .dashboard-table-todo {

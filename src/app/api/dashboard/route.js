@@ -87,7 +87,7 @@ export async function GET() {
         .lte("scheduled", until),
       db
         .from("entries")
-        .select("id, workspace_id, item_title, topic, scheduled")
+        .select("id, workspace_id, item_title, topic, scheduled, content")
         .eq("archived", false)
         .gte("scheduled", today)
         .lte("scheduled", until),
@@ -207,6 +207,7 @@ export async function GET() {
           id: t.id,
           title: t.title,
           date: t.scheduled,
+          workspace_id: t.workspace_id,
           workspace_name: t.workspace_name,
         })),
       ...(eventsRes.data || []).map((e) => ({
@@ -214,6 +215,7 @@ export async function GET() {
         id: e.id,
         title: e.title,
         date: e.scheduled,
+        workspace_id: e.workspace_id,
         workspace_name: wsName.get(e.workspace_id) || "",
       })),
       ...(entriesRes.data || []).map((e) => ({
@@ -222,6 +224,10 @@ export async function GET() {
         title: e.item_title,
         topic: e.topic,
         date: e.scheduled,
+        // Where the Dashboard jump opens it: Alle Traktanden once it has
+        // notes, Offene Traktanden before.
+        has_content: Boolean(e.content),
+        workspace_id: e.workspace_id,
         workspace_name: wsName.get(e.workspace_id) || "",
       })),
     ].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1));

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { peekJump, setJump } from "@/lib/jump";
+import { peekJump, setJump, takeJump } from "@/lib/jump";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
 import dynamic from "next/dynamic";
 import { BOOKING_PATH } from "@/lib/returnTo";
@@ -158,7 +158,11 @@ export default function ClientWrapper({
   // the hydration render must match the server's markup.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    if (initialApp === "p" && peekJump("changelog")) {
+    const viewJump = initialApp === "p" ? takeJump("view") : null;
+    if (viewJump) {
+      setActiveView(viewJump.view);
+      setFocusEntryId(viewJump.entryId ?? null);
+    } else if (initialApp === "p" && peekJump("changelog")) {
       setActiveView("changelog");
     } else if (initialApp === "b" && peekJump("booking")?.past) {
       setActiveView("vergangen");
@@ -187,8 +191,15 @@ export default function ClientWrapper({
       return;
     }
     window.history.replaceState(null, "", url);
-    setFocusEntryId(null);
     setActiveApp("p");
+    if (target.kind === "view") {
+      // Same workspace: no reload, so nobody else picks the jump up.
+      takeJump("view");
+      setFocusEntryId(target.entryId ?? null);
+      setActiveView(target.view);
+      return;
+    }
+    setFocusEntryId(null);
     setActiveView("changelog");
   };
 
@@ -218,7 +229,11 @@ export default function ClientWrapper({
         <h1 className="sidebar-title dashboard-panel-title">dashboard</h1>
       )}
       {app === "p" && view === "unbearbeitet" && (
-        <EntryList contentFilter="without" title="Offene Traktanden" />
+        <EntryList
+          contentFilter="without"
+          title="Offene Traktanden"
+          focusEntryId={focusEntryId}
+        />
       )}
       {app === "p" && view === "list" && (
         <EntryList
