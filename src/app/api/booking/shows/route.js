@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 import { CHECKLIST_KEYS, NEW_VENUE_NAME } from "@/lib/bookingFields";
+import { mergeVenue } from "@/lib/bookingVenues";
 
 // POST /api/booking/shows — { project_id, show_date?, venue_id? } (admins
 // only, via RLS). Creates a new gig inside a project from the gig footprint:
@@ -42,7 +43,6 @@ export async function POST(request) {
         .from("booking_venues")
         .select("id")
         .eq("id", venue_id)
-        .eq("workspace_id", ctx.workspaceId)
         .maybeSingle();
       if (!existing) {
         return jsonError(404, "NOT_FOUND", "Venue nicht gefunden");
@@ -51,11 +51,11 @@ export async function POST(request) {
     } else {
       const { data: created, error: venueError } = await ctx.db
         .from("booking_venues")
-        .insert([{ workspace_id: ctx.workspaceId, name: NEW_VENUE_NAME }])
+        .insert([{ name: NEW_VENUE_NAME }])
         .select("*")
         .single();
       if (venueError) throw venueError;
-      venue = created;
+      venue = mergeVenue(created, null);
       venueId = created.id;
     }
 

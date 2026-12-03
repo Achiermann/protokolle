@@ -1,9 +1,17 @@
 import { NextResponse } from "next/server";
 import { bookingContext, jsonError } from "@/lib/bookingApi";
+import {
+  loadOwnVenueFields,
+  mergeVenue,
+  saveOwnVenueFields,
+  splitVenueUpdates,
+} from "@/lib/bookingVenues";
 import { validateVenueBody } from "../validate";
 
-// PATCH /api/booking/venues/:id — edit a venue (admins only, via RLS). A venue
-// is shared by every show played there, so edits apply to all of them.
+// PATCH /api/booking/venues/:id — edit a venue (admins only, via RLS). The
+// venue is shared by every workspace and every show played there, so edits
+// of its facts apply everywhere; Status / Verlauf / Notizen / Relevant / Tags
+// are saved for the current workspace only.
 export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
@@ -16,20 +24,23 @@ export async function PATCH(request, { params }) {
     if (Object.keys(updates).length === 0) {
       return jsonError(400, "VALIDATION_ERROR", "Nichts zu speichern");
     }
+    const { shared, own } = splitVenueUpdates(updates);
 
-    const { data, error: dbError } = await ctx.db
-      .from("booking_venues")
-      .update(updates)
-      .eq("id", id)
-      .eq("workspace_id", ctx.workspaceId)
-      .select("*")
-      .maybeSingle();
+    const venues = ctx.db.from("booking_venues");
+    const { data, error: dbError } = await (
+      Object.keys(shared).length
+        ? venues.update(shared).eq("id", id).select("*")
+        : venues.select("*").eq("id", id)
+    ).maybeSingle();
 
     if (dbError) throw dbError;
     if (!data) {
       return jsonError(403, "FORBIDDEN", "Keine Berechtigung");
     }
-    return NextResponse.json({ item: data });
+    const ownRow = Object.keys(own).length
+      ? await saveOwnVenueFields(ctx.db, ctx.workspaceId, id, own)
+      : await loadOwnVenueFields(ctx.db, ctx.workspaceId, id);
+    return NextResponse.json({ item: mergeVenue(data, ownRow) });
   } catch (error) {
     return jsonError(
       500,
@@ -41,7 +52,9 @@ export async function PATCH(request, { params }) {
 
 // DELETE /api/booking/venues/:id — only a venue no gig uses any more: from
 // the Venues / Festivals list, or the empty placeholder venue of a new gig
-// after picking an existing one.
+// after picking an existing one. The venue is gone for every workspace; a
+// database trigger (migration 0050) also refuses while a gig or another
+// workspace's Auswahl still uses it.
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
@@ -65,8 +78,10 @@ export async function DELETE(request, { params }) {
       .from("booking_venues")
       .delete()
       .eq("id", id)
-      .eq("workspace_id", ctx.workspaceId)
       .select("id");
+    if (error?.code === "P0409") {
+      return jsonError(409, "IN_USE", error.message);
+    }
     if (error) throw error;
     if (!data?.length) {
       return jsonError(403, "FORBIDDEN", "Keine Berechtigung");

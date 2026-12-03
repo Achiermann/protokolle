@@ -1,3 +1,4 @@
+import { mergeVenue } from "@/lib/bookingVenues";
 import { sweepDueEntries } from "@/lib/posteingangSweep";
 
 // Server-only loaders for the data a view needs at start. Shared by the API
@@ -62,15 +63,17 @@ export async function loadEntries(supabase, workspaceId) {
 // and project members. RLS scopes it to what the caller may see.
 export async function loadBooking(supabase, workspaceId) {
   const db = supabase.schema("protokoll_app");
-  // RLS scopes every query: admins get the whole workspace, members only
-  // the projects they were added to (and those projects' venues).
-  const [venues, projects, shows, members, projectVenues, venueTags] =
+  // RLS scopes every query: admins get the whole workspace (and every
+  // venue — venues are shared by all workspaces), members only the projects
+  // they were added to (and those projects' venues).
+  const [venues, venueOwn, projects, shows, members, projectVenues, venueTags] =
     await Promise.all([
+      db.from("booking_venues").select("*").order("name", { ascending: true }),
+      // This workspace's Status / Verlauf / Notizen / Relevant / Tags.
       db
-        .from("booking_venues")
+        .from("booking_venue_workspace")
         .select("*")
-        .eq("workspace_id", workspaceId)
-        .order("name", { ascending: true }),
+        .eq("workspace_id", workspaceId),
       db
         .from("booking_projects")
         .select("*")
@@ -101,6 +104,7 @@ export async function loadBooking(supabase, workspaceId) {
 
   const error =
     venues.error ||
+    venueOwn.error ||
     projects.error ||
     shows.error ||
     members.error ||
@@ -110,8 +114,9 @@ export async function loadBooking(supabase, workspaceId) {
     throw error;
   }
 
+  const ownByVenue = new Map((venueOwn.data || []).map((r) => [r.venue_id, r]));
   return {
-    venues: venues.data || [],
+    venues: (venues.data || []).map((v) => mergeVenue(v, ownByVenue.get(v.id))),
     projects: projects.data || [],
     shows: shows.data || [],
     projectMembers: members.data || [],

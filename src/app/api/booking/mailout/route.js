@@ -74,8 +74,7 @@ export async function POST(request) {
         .select(
           "id, name, city, country, contact_name, contact_email, contact_gender",
         )
-        .in("id", venueIds)
-        .eq("workspace_id", ctx.workspaceId),
+        .in("id", venueIds),
       ctx.db
         .from("booking_mail_accounts")
         .select("*")
