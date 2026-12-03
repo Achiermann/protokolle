@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { useAuthStore } from "../stores/useAuthStore";
 import { safeNext, withNext } from "@/lib/returnTo";
+import { restoreSession } from "@/lib/sessionBackup";
 import "../../styles/login.css";
 
 export default function LoginForm() {
@@ -28,6 +29,23 @@ export default function LoginForm() {
   const [code, setCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [view, setView] = useState("login");
+  // While true, a backed-up session is being restored (PWA lost its
+  // cookies on close); the form only shows if that fails.
+  const [restoring, setRestoring] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    restoreSession().then((ok) => {
+      if (cancelled) return;
+      // Full navigation so the proxy sees the new cookies and routes to
+      // the workspace picker if no workspace is set.
+      if (ok) window.location.replace(next || "/");
+      else setRestoring(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [next]);
 
   // *** FUNCTIONS/HANDLERS ***
   const handleSignup = async (e) => {
@@ -114,7 +132,11 @@ export default function LoginForm() {
       <div className="login-container card">
         <h1 className="login-title">Protokoll App</h1>
 
-        {view === "login" && (
+        {restoring && (
+          <p className="login-description">Anmeldung wird geladen…</p>
+        )}
+
+        {!restoring && view === "login" && (
           <form className="login-form" onSubmit={handleLogin}>
             <div className="login-field">
               <label htmlFor="email">E-Mail</label>

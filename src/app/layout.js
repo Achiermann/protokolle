@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { Toaster } from 'react-hot-toast';
 import { THEME_INIT_SCRIPT, watchSystemTheme } from '@/lib/theme';
 import { isBookingPath } from '@/lib/returnTo';
+import { watchSessionBackup } from '@/lib/sessionBackup';
 import '../styles/main.css';
 
 // Two installable apps share this layout: /booking gets its own manifest,
@@ -32,6 +33,9 @@ const FONTS_URL =
 export default function RootLayout({ children }) {
   const pwa = isBookingPath(usePathname()) ? PWA.booking : PWA.protokolle;
   useEffect(() => watchSystemTheme(), []);
+  // Mirror the auth cookies to localStorage so a PWA that loses them on
+  // close can sign back in on its own (see lib/sessionBackup.js).
+  useEffect(() => watchSessionBackup(), []);
 
   // Register the PWA service worker (prod only, so dev HMR isn't intercepted).
   useEffect(() => {

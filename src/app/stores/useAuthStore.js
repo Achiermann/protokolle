@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { BOOKING_PATH, isBookingPath, withNext } from "@/lib/returnTo";
 import { clearStoreCaches } from "@/lib/storeCache";
+import { clearSessionBackup } from "@/lib/sessionBackup";
 
 // Logging out of the Booking PWA should lead back into it after re-login.
 const loginUrl = () =>
@@ -41,6 +42,8 @@ export const useAuthStore = create((set) => ({
   logout: async () => {
     // Cached workspace data must not outlive the session on this browser.
     clearStoreCaches();
+    // Otherwise the login page would restore the session right away.
+    clearSessionBackup();
     try {
       await fetch("/api/auth/logout", { method: "POST" });
       set({ user: null, workspace: null, role: null });

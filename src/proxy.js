@@ -52,12 +52,22 @@ export async function proxy(request) {
     return supabaseResponse;
   }
 
+  // A redirect must carry the cookies getClaims() may just have written: if a
+  // refreshed (rotated) token were dropped here, the browser would keep the
+  // old refresh token, and once the reuse window has passed Supabase rejects
+  // it and ends the session.
+  const redirect = (path) => {
+    const response = NextResponse.redirect(new URL(path, request.url));
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  };
+
   if (!user && !isPublicRoute) {
-    return NextResponse.redirect(new URL(withNext('/login', next), request.url));
+    return redirect(withNext('/login', next));
   }
 
   if (user && isPublicRoute) {
-    return NextResponse.redirect(new URL(next || '/', request.url));
+    return redirect(next || '/');
   }
 
   if (
@@ -65,7 +75,7 @@ export async function proxy(request) {
     (pathname === '/' || isBookingPath(pathname)) &&
     !request.cookies.get('workspace_id')?.value
   ) {
-    return NextResponse.redirect(new URL(withNext('/workspace', next), request.url));
+    return redirect(withNext('/workspace', next));
   }
 
   return supabaseResponse;
