@@ -1,10 +1,11 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { UserPlus, Trash } from "lucide-react";
+import { UserPlus, Trash, Users } from "lucide-react";
 import toast from "react-hot-toast";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
+import SettingsSectionTitle from "./SettingsSectionTitle";
 import "../../styles/members-list.css";
 
 export default function MembersList() {
@@ -93,8 +94,10 @@ export default function MembersList() {
   };
 
   return (
-    <div className="members-list">
-      <h3 className="members-list-section-title">Mitglieder</h3>
+    <div className="members-list settings-section">
+      <SettingsSectionTitle icon={Users} color={0}>
+        Mitglieder
+      </SettingsSectionTitle>
 
       <button
         type="button"

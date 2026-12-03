@@ -24,7 +24,7 @@ import "../../styles/todo-list.css";
 import "../../styles/entry-list.css";
 import "../../styles/filters.css";
 import DateInput from "./DateInput";
-import { formatMemberLabel } from "../../lib/memberName";
+import { formatMemberLabel, memberColorClass } from "../../lib/memberName";
 
 // A comment counts as present only when it has visible text (an empty editor can
 // emit stray markup like <br>). This drives the "in Bearbeitung" bucket and the
@@ -105,16 +105,7 @@ export default function TodoList({ onOpenEntry }) {
       .join(" ");
 
   // Reuse the same highlighter marker the entry-list topics use.
-  const getMemberColorClass = (name) => {
-    const key = normalizeMemberKey(name);
-    if (!key) return "";
-    let hash = 0;
-    for (let i = 0; i < key.length; i++) {
-      hash = (hash * 31 + key.charCodeAt(i)) | 0;
-    }
-    const index = Math.abs(hash) % 10;
-    return `entry-list-item-topic-c${index}`;
-  };
+  const getMemberColorClass = memberColorClass;
 
   // Identical hash to EntryList.getTopicColorClass so a topic shows the same
   // colour chip here as it does in the entry list.

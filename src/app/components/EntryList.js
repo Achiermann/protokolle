@@ -27,6 +27,7 @@ import {
   Plus,
   Archive,
   ArchiveRestore,
+  Inbox,
 } from "lucide-react";
 import EntryForm from "./EntryForm";
 import TodoForm from "./TodoForm";
@@ -35,6 +36,8 @@ import { sanitizeHtml, decorateTodos } from "../../lib/richText";
 import "../../styles/entry-list.css";
 import "../../styles/filters.css";
 import DateInput from "./DateInput";
+import SettingsSectionTitle from "./SettingsSectionTitle";
+import { formatMemberLabel, memberColorClass } from "@/lib/memberName";
 
 // Builds a lowercased plain-text blob of an entry's searchable fields
 // (title, topic, notes, creator). HTML in the notes is stripped to text so
@@ -458,13 +461,20 @@ export default function EntryList({
         )}
         {(entry.created_by_name || entry.scheduled) && (
           <span className="entry-list-item-creator">
-            {" - "}
-            {[
-              entry.created_by_name && `erstellt von ${entry.created_by_name}`,
-              entry.scheduled && `geplant auf ${formatDate(entry.scheduled)}`,
-            ]
-              .filter(Boolean)
-              .join(", ")}
+            {entry.created_by_name && (
+              <>
+                erstellt von{" "}
+                {/* Same name label as the ToDo list's Für column. */}
+                <span
+                  className={`entry-list-item-topic member-label ${memberColorClass(entry.created_by_name)}`}
+                  title={entry.created_by_name}
+                >
+                  {formatMemberLabel(entry.created_by_name)}
+                </span>
+              </>
+            )}
+            {entry.created_by_name && entry.scheduled && ", "}
+            {entry.scheduled && `geplant auf ${formatDate(entry.scheduled)}`}
           </span>
         )}
       </span>
@@ -728,11 +738,10 @@ export default function EntryList({
                   key={group.name}
                   className="grouped-list-traktanden-section grouped-list-traktanden-section-posteingang"
                 >
-                  <strong
-                    className={`grouped-list-traktanden-title entry-list-item-topic ${getTopicColorClass(group.name)}`}
-                  >
-                    posteingang / aktuelles meeting
-                  </strong>
+                  {/* Same title as Einstellungen (colour of Kalender-Abo ToDos). */}
+                  <SettingsSectionTitle icon={Inbox} color={6}>
+                    Posteingang / Aktuelles Meeting
+                  </SettingsSectionTitle>
                   <DndContext
                     sensors={dragSensors}
                     collisionDetection={closestCenter}
@@ -787,7 +796,7 @@ export default function EntryList({
       {!loading &&
         filteredAndSortedEntries.length > 0 &&
         contentFilter !== "without" && (
-          <table className="entry-list-table">
+          <table className="entry-list-table entry-list-table-entries">
             <thead>
               <tr>
                 <th

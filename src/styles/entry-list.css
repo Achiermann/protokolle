@@ -78,6 +78,18 @@
   padding: 0.375rem var(--space-4);
 }
 
+/* Traktanden (Alle / Archiv): rows a bit tighter than the default — less
+   cell padding, slim row buttons (they set the row height). */
+.entry-list-table-entries .entry-list-table-row > td {
+  padding-top: 0.25rem;
+  padding-bottom: 0.25rem;
+}
+
+.entry-list-table-entries .entry-list-table-row > td button {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+}
+
 /* Thema column hugs its longest topic instead of taking a share of the
    table's spare width. */
 .entry-list-table td.entry-list-topic-cell {
@@ -92,6 +104,8 @@
    the badge's monospace. */
 .entry-list-topic-cell .entry-list-item-topic {
   display: block;
+  /* Shorter than the 10rem labels elsewhere; longer topics end in "…". */
+  max-width: 5.5rem;
 }
 
 .main-content .entry-list-topic-cell .entry-list-item-topic {
@@ -120,21 +134,28 @@
 .entry-list-item-creator {
   color: var(--color-faint);
   font-weight: 400;
+  /* Gap after the title (replaces the former " - "). */
+  margin-left: var(--space-3);
 }
 
 .entry-list-item-topic {
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text);
-  display: inline;
   padding: 0.15em var(--space-2);
   border-radius: var(--radius-sm);
-  box-decoration-break: clone;
-  -webkit-box-decoration-break: clone;
+  /* Every label: content centred on one line, capped in width; a longer
+     topic is cut off with "…". */
+  display: inline-block;
+  max-width: 10rem;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
 }
 
-/* A member's name label: one fixed width (9 characters of the monospace
-   face, see below) everywhere, the name centred and cut off with "…" if it
+/* A member's name label: one fixed width (9ch) everywhere, the name centred and cut off with "…" if it
    still doesn't fit. Surnames are already shortened to an initial
    (lib/memberName.js). */
 .entry-list-item-topic.member-label {
@@ -148,11 +169,11 @@
   vertical-align: middle;
 }
 
-/* Mimic the inspector's monospace font on the topic text — JetBrains Mono has
-   a true 600 weight, so the medium-bold actually renders */
-.main-content .entry-list-item-topic {
-  font-family:
-    "JetBrains Mono", Menlo, Monaco, "SF Mono", "Courier New", monospace;
+/* Labels (Themen, names) and the ToDo dates in Helvetica, like the rest of
+   the content — named explicitly so no other face rule takes them over. */
+.main-content .entry-list-item-topic,
+.main-content .todo-list-item-date {
+  font-family: Helvetica, "Helvetica Neue", Arial, sans-serif;
 }
 
 /* Muted, dusty text tones on flat pastel fills. Fills are drawn from the
@@ -290,6 +311,8 @@
    carry entry-list-item-topic), leaving the entry-title headers untouched. */
 .grouped-list-traktanden-title.entry-list-item-topic {
   display: inline-block;
+  /* Section headings (Posteingang, topics): always the whole word. */
+  max-width: none;
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -730,9 +753,18 @@
   font-size: 1rem;
 }
 
+/* Offene Traktanden: toolbar buttons (B I U, marker, emoji, + ToDo, + Ziel)
+   a bit larger than elsewhere. */
 .grouped-list-traktanden .entry-list-detail-panel-content-toolbar button {
-  padding: 2px var(--space-2);
-  font-size: 0.75rem;
+  padding: 0.375rem var(--space-3);
+  font-size: 0.9375rem;
+}
+
+.grouped-list-traktanden
+  .entry-list-detail-panel-content-toolbar
+  .entry-list-marker-button {
+  width: 2.125rem;
+  height: 2.125rem;
 }
 
 .grouped-list-traktanden .entry-list-detail-panel-content-actions {
@@ -868,6 +900,11 @@
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
+}
+
+/* "Posteingang / Aktuelles Meeting" title: more room above and below. */
+.grouped-list-traktanden-section-posteingang .settings-section-title {
+  margin: var(--space-5) 0;
 }
 
 /* The unfolded editor keeps the card look instead of the grouped list's

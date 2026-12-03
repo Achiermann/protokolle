@@ -1,11 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Tags } from "lucide-react";
 import toast from "react-hot-toast";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useTodosStore } from "../stores/useTodosStore";
 import { useChangelogStore } from "../stores/useChangelogStore";
+import SettingsSectionTitle from "./SettingsSectionTitle";
 import "../../styles/topics-list.css";
 
 // Settings section: every Thema of the workspace, renameable inline. Click a
@@ -93,7 +95,9 @@ export default function TopicsList() {
 
   return (
     <section className="settings-section">
-      <h3 className="settings-section-title">Themen</h3>
+      <SettingsSectionTitle icon={Tags} color={2}>
+        Themen
+      </SettingsSectionTitle>
       {loading ? (
         <p className="topics-list-empty">Laden...</p>
       ) : topics.length === 0 ? (

@@ -1,7 +1,17 @@
+/* Three Themen per row instead of one long column (two on phones). */
 .topics-list {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-4);
+}
+
+@media (max-width: 768px) {
+  .topics-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .topics-list-item {
@@ -17,6 +27,7 @@
   background: none;
   color: var(--color-text);
   font: inherit;
+  font-size: 0.875rem;
   font-weight: 500;
   text-align: left;
   cursor: text;
@@ -28,6 +39,7 @@
 
 .topics-list-input {
   width: 100%;
+  font-size: 0.875rem;
   margin: var(--space-1) 0;
 }
 

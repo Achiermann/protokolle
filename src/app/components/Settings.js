@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Repeat } from "lucide-react";
+import { Building2, Palette, Repeat, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
@@ -13,6 +13,7 @@ import TopicsList from "./TopicsList";
 import CalendarFeed from "./CalendarFeed";
 import MailAccount from "./booking/MailAccount";
 import BackupSection from "./BackupSection";
+import SettingsSectionTitle from "./SettingsSectionTitle";
 import "../../styles/settings.css";
 
 const THEMES = [
@@ -97,7 +98,9 @@ export default function Settings({ app }) {
       </div>
 
       <section className="settings-section">
-        <h3 className="settings-section-title">Mein Profil</h3>
+        <SettingsSectionTitle icon={UserRound} color={3}>
+          Mein Profil
+        </SettingsSectionTitle>
         <form className="settings-name-form" onSubmit={handleSaveName}>
           <div className="settings-field">
             <label htmlFor="settings-name">Name</label>
@@ -123,7 +126,9 @@ export default function Settings({ app }) {
       </section>
 
       <section className="settings-section">
-        <h3 className="settings-section-title">Darstellung</h3>
+        <SettingsSectionTitle icon={Palette} color={1}>
+          Darstellung
+        </SettingsSectionTitle>
         <div className="settings-theme-options" role="radiogroup">
           {THEMES.map(({ value, label }) => (
             <button
@@ -145,7 +150,9 @@ export default function Settings({ app }) {
 
       {workspace && (
         <section className="settings-section">
-          <h3 className="settings-section-title">Workspace</h3>
+          <SettingsSectionTitle icon={Building2} color={4}>
+            Workspace
+          </SettingsSectionTitle>
           {role !== "owner" && (
             <p className="settings-workspace-current">{workspace.name}</p>
           )}

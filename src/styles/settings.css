@@ -12,9 +12,24 @@
 
 .settings-section-title {
   font-size: 1.1rem;
-  font-weight: 600;
+  font-weight: 400;
   margin-bottom: var(--space-4);
   color: var(--color-text);
+}
+
+/* Icon + title on a pastel label (fill from .entry-list-item-topic-cN),
+   shaped like the Themen / name labels; text and icon in the normal text
+   colour. :root outranks the colour classes, dark-mode ones included. */
+:root .main-content .settings-section-title .settings-section-label {
+  color: var(--color-text);
+}
+
+.settings-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.2em var(--space-3);
+  border-radius: var(--radius-sm);
 }
 
 .settings-name-form {

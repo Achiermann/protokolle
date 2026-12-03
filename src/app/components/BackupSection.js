@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Download } from "lucide-react";
+import { DatabaseBackup, Download } from "lucide-react";
+import SettingsSectionTitle from "./SettingsSectionTitle";
 import toast from "react-hot-toast";
 
 // Settings › Backup: downloads all data of the user's workspaces as one
@@ -45,7 +46,9 @@ export default function BackupSection() {
 
   return (
     <section className="settings-section">
-      <h3 className="settings-section-title">Backup</h3>
+      <SettingsSectionTitle icon={DatabaseBackup} color={8}>
+        Backup
+      </SettingsSectionTitle>
       <p className="settings-hint">
         Lädt alle Daten aller Workspaces, in denen du Mitglied bist, als
         komprimierte Datei herunter (.json.gz).

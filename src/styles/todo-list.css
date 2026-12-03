@@ -24,13 +24,18 @@
 }
 
 /* Column widths, applied to every bucket table via the shared class. The "ToDo"
-   column (3) is left unset so it absorbs the remaining width. */
-.todo-list-table th:nth-child(2),
-.todo-list-table th:nth-child(4) {
+   column (3) is left unset so it absorbs the remaining width; Thema (4) gets
+   room for longer topic labels, Datum (5) and Geplant (6) just a date. */
+.todo-list-table th:nth-child(2) {
   width: 9rem;
 }
 
-.todo-list-table th:nth-child(5) {
+.todo-list-table th:nth-child(4) {
+  width: 14rem;
+}
+
+.todo-list-table th:nth-child(5),
+.todo-list-table th:nth-child(6) {
   width: 7.5rem;
 }
 
@@ -46,6 +51,18 @@
 /* Same row height as Alle Traktanden (.entry-list-table td). */
 .todo-list-table td {
   padding: 0.375rem var(--space-4);
+}
+
+/* Workspace ToDos: a bit tighter — less cell padding, and slimmer buttons
+   (checkbox column, jump / delete), which set the row height. */
+.todo-list-table:not(.todo-list-table-mine) .todo-list-table-row > td {
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+}
+
+.todo-list-table:not(.todo-list-table-mine) .todo-list-table-row > td button {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
 }
 
 /* Meine ToDos: Workspace, Datum, Geplant hug their content (width 1% under

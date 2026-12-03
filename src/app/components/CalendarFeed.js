@@ -1,15 +1,22 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CalendarPlus, Copy, RefreshCw } from "lucide-react";
+import {
+  CalendarDays,
+  CalendarPlus,
+  CalendarCheck,
+  Copy,
+  RefreshCw,
+} from "lucide-react";
+import SettingsSectionTitle from "./SettingsSectionTitle";
 import toast from "react-hot-toast";
 
 // Einstellungen › Kalender-Abo: the caller's personal iCal links (served by
 // /api/calendar/<token>.ics), one per kind, each with its own token and
 // scope: this workspace only, or every workspace you belong to.
 const FEEDS = {
-  shows: { title: "Kalender-Abo Shows" },
-  todos: { title: "Kalender-Abo ToDos" },
+  shows: { title: "Kalender-Abo Shows", icon: CalendarDays, color: 5 },
+  todos: { title: "Kalender-Abo ToDos", icon: CalendarCheck, color: 6 },
 };
 
 const SCOPES = [
@@ -90,7 +97,9 @@ export default function CalendarFeed({ kind = "shows" }) {
 
   return (
     <section className="settings-section">
-      <h3 className="settings-section-title">{FEEDS[kind].title}</h3>
+      <SettingsSectionTitle icon={FEEDS[kind].icon} color={FEEDS[kind].color}>
+        {FEEDS[kind].title}
+      </SettingsSectionTitle>
       {url ? (
         <>
           <div className="member-toggle-group settings-calendar-scope">

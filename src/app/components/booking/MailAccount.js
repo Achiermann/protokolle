@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Mail } from "lucide-react";
 import toast from "react-hot-toast";
+import SettingsSectionTitle from "../SettingsSectionTitle";
 import { useMailoutStore } from "../../stores/useMailoutStore";
 import "../../../styles/booking/booking.css";
 import "../../../styles/booking/mailout.css";
@@ -163,7 +165,9 @@ export default function MailAccount() {
 
   return (
     <section className="settings-section mailout-account">
-      <h3 className="settings-section-title">Mail-Konto</h3>
+      <SettingsSectionTitle icon={Mail} color={7}>
+        Mail-Konto
+      </SettingsSectionTitle>
 
       {!accountLoaded && <p className="booking-muted">Wird geladen…</p>}
 
