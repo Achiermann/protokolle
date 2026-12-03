@@ -43,6 +43,8 @@ const AVG_MONTH_DAYS = 30.44;
 // then the zone of item labels.
 const LABEL_ZONE_GAP = 12;
 const MONTHS_ROW_H = 36;
+// Extra breathing room at the top and bottom of the timeline body.
+const BODY_PAD_Y = 12;
 // Month header text: 0.95rem mono (~9.2px per character) with --space-2
 // padding each side; used to pick full or short names. Keep in step with
 // .timeline-month in timeline.css.
@@ -439,7 +441,7 @@ export default function Timeline({ onOpenEntry }) {
       : 0;
   // Where the open space for the item lines begins: below the month header
   // and the project band.
-  const headerHeight = MONTHS_ROW_H + projectBandHeight;
+  const headerHeight = MONTHS_ROW_H + BODY_PAD_Y + projectBandHeight;
 
   const entriesById = useMemo(
     () => new Map(entries.map((entry) => [entry.id, entry])),
@@ -1160,7 +1162,11 @@ export default function Timeline({ onOpenEntry }) {
           <div
             className="timeline-body"
             style={{
-              height: projectBandHeight + LABEL_ZONE_GAP + labelZoneHeight,
+              height:
+                2 * BODY_PAD_Y +
+                projectBandHeight +
+                LABEL_ZONE_GAP +
+                labelZoneHeight,
             }}
           />
           {months.map((m) => (
@@ -1183,6 +1189,7 @@ export default function Timeline({ onOpenEntry }) {
                 width: bar.width,
                 top:
                   MONTHS_ROW_H +
+                  BODY_PAD_Y +
                   TODAY_TAG_H +
                   PROJECT_ROW_GAP +
                   bar.row * (PROJECT_BAR_H + PROJECT_ROW_GAP),
@@ -1206,6 +1213,7 @@ export default function Timeline({ onOpenEntry }) {
             const hot = selectedKey === item.key;
             const labelTop =
               MONTHS_ROW_H +
+              BODY_PAD_Y +
               projectBandHeight +
               LABEL_ZONE_GAP +
               item.labelOffset;
