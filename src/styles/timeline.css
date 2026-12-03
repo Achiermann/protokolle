@@ -161,9 +161,9 @@
   color: var(--color-text);
 }
 
-/* The item's colour, from its colour class: the stronger text tone of the
-   class rather than its pastel fill, so a thin stripe still reads. It is
-   centred on the date (the label starts 2px left of it). */
+/* The item's colour, from its colour class: the class's pastel fill, the
+   same as the background of the name / topic chips. It is centred on the
+   date (the label starts 2px left of it). */
 .timeline-label-stripe {
   position: absolute;
   top: -2px;
@@ -172,8 +172,17 @@
   width: 4px;
 }
 
-.main-content .timeline-label-stripe {
-  background-color: currentColor;
+/* A todo shared by several members: neutral, since no one member's colour
+   fits. */
+.timeline-shared-color {
+  background-color: var(--color-border-soft);
+}
+
+/* Several member chips in one table cell. */
+.timeline-table-assignees {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
 }
 
 .main-content .timeline-project {

@@ -144,6 +144,25 @@ const formatDate = (iso) =>
 // "05. Tour-Budget". The month is already given by the strip's header.
 const labelText = (item) => `${item.iso.slice(8, 10)}. ${item.title || ""}`;
 
+// The distinct assignees of a (possibly merged) todo item, in first-seen order.
+const todoAssignees = (item) => {
+  const seen = new Set();
+  const names = [];
+  for (const todo of item.todos) {
+    const key = normalizeMemberKey(todo.assignee);
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    names.push(todo.assignee);
+  }
+  return names;
+};
+
+// The topic shared by all todos of a merged item, or null if they differ.
+const todoTopic = (item) => {
+  const topic = item.todo.topic || null;
+  return item.todos.every((t) => (t.topic || null) === topic) ? topic : null;
+};
+
 // Same member colour hash + display casing as the ToDo table.
 const normalizeMemberKey = (name) => (name || "").trim().toLowerCase();
 const getMemberColorClass = (name) => {
@@ -421,18 +440,30 @@ export default function Timeline({ onOpenEntry }) {
   // overlap.
   const { items, labelZoneHeight } = useMemo(() => {
     const list = [];
+    // Identical todos (same title, same day — e.g. one per member) are shown
+    // once; `todos` holds every member's copy, `todo` the first as stand-in.
+    const todoGroups = new Map();
     for (const todo of activeTypes.has("todo") ? todos : []) {
       if (!todo.scheduled) continue;
       const index = dayDiff(range.start, parseIsoDate(todo.scheduled));
       if (index < 0 || index >= range.totalDays) continue;
-      list.push({
+      const groupKey = `${todo.scheduled}\u0000${(todo.title || "").trim()}`;
+      const group = todoGroups.get(groupKey);
+      if (group) {
+        group.todos.push(todo);
+        continue;
+      }
+      const item = {
         key: `todo-${todo.id}`,
         type: "todo",
         todo,
+        todos: [todo],
         title: todo.title,
         iso: todo.scheduled,
         index,
-      });
+      };
+      todoGroups.set(groupKey, item);
+      list.push(item);
     }
     for (const event of activeTypes.has("ziel") ? events : []) {
       const index = dayDiff(range.start, parseIsoDate(event.scheduled));
@@ -549,7 +580,7 @@ export default function Timeline({ onOpenEntry }) {
       return;
     }
     if (item.type === "todo") {
-      openEntryFor(item.todo.entry_id);
+      openEntryFor(todoEntryId(item));
       return;
     }
     if (item.event.entry_id) {
@@ -723,9 +754,18 @@ export default function Timeline({ onOpenEntry }) {
   const itemColorClass = (item) => {
     if (item.type === "ziel") return "timeline-ziel-color";
     if (item.type === "entry") return getTopicColorClass(item.entry.topic);
-    return getMemberColorClass(item.todo.assignee);
+    // A todo shared by several members has no single member colour.
+    const assignees = todoAssignees(item);
+    return assignees.length > 1
+      ? "timeline-shared-color"
+      : getMemberColorClass(assignees[0]);
   };
-  const isDone = (item) => item.type === "todo" && item.todo.done;
+  // A merged todo counts as done once every member's copy is done.
+  const isDone = (item) =>
+    item.type === "todo" && item.todos.every((todo) => todo.done);
+  // The traktandum a (merged) todo was authored in, if any.
+  const todoEntryId = (item) =>
+    item.todos.find((todo) => todo.entry_id)?.entry_id || null;
 
   const loading =
     todosLoading || eventsLoading || entriesLoading || projectsLoading;
@@ -751,7 +791,7 @@ export default function Timeline({ onOpenEntry }) {
       item.type === "entry"
         ? item.entry
         : item.type === "todo"
-          ? item.todo.entry_id && entriesById.get(item.todo.entry_id)
+          ? todoEntryId(item) && entriesById.get(todoEntryId(item))
           : item.event.entry_id && entriesById.get(item.event.entry_id);
     const canOpenEntry = Boolean(linkedEntry);
     // Free Ziele (no traktandum) are edited right on the timeline.
@@ -760,8 +800,9 @@ export default function Timeline({ onOpenEntry }) {
       item.type === "entry"
         ? item.entry.topic
         : item.type === "todo"
-          ? item.todo.topic
+          ? todoTopic(item)
           : null;
+    const assignees = item.type === "todo" ? todoAssignees(item) : [];
     return (
       <tr
         key={item.key}
@@ -771,11 +812,16 @@ export default function Timeline({ onOpenEntry }) {
         <td>{formatDate(item.iso)}</td>
         <td>{item.title}</td>
         <td>
-          {item.type === "todo" && item.todo.assignee ? (
-            <span
-              className={`entry-list-item-topic ${getMemberColorClass(item.todo.assignee)}`}
-            >
-              {formatMemberName(item.todo.assignee)}
+          {assignees.length > 0 ? (
+            <span className="timeline-table-assignees">
+              {assignees.map((name) => (
+                <span
+                  key={name}
+                  className={`entry-list-item-topic ${getMemberColorClass(name)}`}
+                >
+                  {formatMemberName(name)}
+                </span>
+              ))}
             </span>
           ) : (
             "-"
@@ -1142,12 +1188,12 @@ export default function Timeline({ onOpenEntry }) {
             const tooltip = [
               item.title,
               item.type === "todo"
-                ? item.todo.assignee
+                ? todoAssignees(item).map(formatMemberName).join(", ")
                 : item.type === "entry"
                   ? "Traktandum"
                   : "Ziel",
               item.type === "todo"
-                ? item.todo.topic
+                ? todoTopic(item)
                 : item.type === "entry"
                   ? item.entry.topic
                   : null,
