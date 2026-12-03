@@ -53,6 +53,9 @@ const MONTH_CHROME_X = 2 * 8;
 // behind the bars, so it never reads as an empty strip.
 const PROJECT_BAR_H = 22;
 const PROJECT_ROW_GAP = 8;
+// Room above the project band for the "Heute" tag at the top of the today
+// line, so the bars don't cover it (.timeline-today-label in timeline.css).
+const TODAY_TAG_H = 16;
 // A label starts at its date with a coloured stripe and reads "dd. Titel" on
 // exactly one line. Stacking reserves LABEL_WIDTH per label; a label then
 // grows to LABEL_MAX_WIDTH (about ten digits more) unless the next label on
@@ -430,7 +433,9 @@ export default function Timeline({ onOpenEntry }) {
 
   const projectBandHeight =
     projectRowCount > 0
-      ? projectRowCount * (PROJECT_BAR_H + PROJECT_ROW_GAP) + PROJECT_ROW_GAP
+      ? TODAY_TAG_H +
+        projectRowCount * (PROJECT_BAR_H + PROJECT_ROW_GAP) +
+        PROJECT_ROW_GAP
       : 0;
   // Where the open space for the item lines begins: below the month header
   // and the project band.
@@ -1178,6 +1183,7 @@ export default function Timeline({ onOpenEntry }) {
                 width: bar.width,
                 top:
                   MONTHS_ROW_H +
+                  TODAY_TAG_H +
                   PROJECT_ROW_GAP +
                   bar.row * (PROJECT_BAR_H + PROJECT_ROW_GAP),
                 height: PROJECT_BAR_H,
