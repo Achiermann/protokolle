@@ -15,10 +15,10 @@ const sameName = (a, b) =>
   (a || "").trim().toLowerCase() === (b || "").trim().toLowerCase();
 
 // Creating: pick any number of members, one todo per member. Editing (`todo`
-// given): title, person and date of that one row, where the person is a single
-// choice — a todo belongs to someone, and editing moves it. The topic isn't
-// editable; standalone todos keep the one they were given, marker-todos
-// inherit their traktandum's.
+// given): title, people and date. The row keeps its person while they stay
+// picked (else it moves to the first one picked); every further person gets a
+// copy of the todo. The topic isn't editable; standalone todos keep the one
+// they were given, marker-todos inherit their traktandum's.
 export default function TodoForm({ onCancel, todo = null }) {
   // *** VARIABLES ***
   const addTodo = useTodosStore((state) => state.addTodo);
@@ -35,7 +35,7 @@ export default function TodoForm({ onCancel, todo = null }) {
     topic: "",
     scheduled: todo?.scheduled || "",
   });
-  // One todo row is created per selected member; when editing, exactly one.
+  // One todo row per selected member.
   const [selectedMemberIds, setSelectedMemberIds] = useState(new Set());
   const [isNewTopic, setIsNewTopic] = useState(false);
 
@@ -77,11 +77,6 @@ export default function TodoForm({ onCancel, todo = null }) {
   }, [isEditing, members]);
 
   const handleToggleMember = (id) => {
-    // Editing reassigns rather than fans out, so the choice is exclusive.
-    if (isEditing) {
-      setSelectedMemberIds(new Set([id]));
-      return;
-    }
     setSelectedMemberIds((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -123,9 +118,17 @@ export default function TodoForm({ onCancel, todo = null }) {
 
     if (isEditing) {
       try {
+        // The stored name may predate a member rename; keep it as-is when that
+        // member is still picked, so the row isn't needlessly renamed.
+        const current = members.find((m) =>
+          sameName(memberLabel(m), todo.assignee),
+        );
+        const names = members
+          .filter((m) => selectedMemberIds.has(m.id))
+          .map((m) => (m === current ? todo.assignee : memberLabel(m)));
         await updateTodo(todo.id, {
           title: formData.title.trim(),
-          assignee: assignees[0],
+          assignees: names,
           scheduled: formData.scheduled || null,
         });
         toast.success("ToDo aktualisiert");

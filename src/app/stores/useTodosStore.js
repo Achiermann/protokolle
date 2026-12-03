@@ -107,8 +107,12 @@ export const useTodosStore = create((set, get) => ({
         throw new Error("Failed to update todo");
       }
       const data = await response.json();
+      // `added`: copies for further people picked in the edit form.
       set((state) => ({
-        todos: state.todos.map((todo) => (todo.id === id ? data.item : todo)),
+        todos: [
+          ...(data.added || []),
+          ...state.todos.map((todo) => (todo.id === id ? data.item : todo)),
+        ],
       }));
       pingWorkspaceChange();
       return data.item;

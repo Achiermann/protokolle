@@ -158,7 +158,8 @@ export function buildTodoTag(names, scheduledIso) {
 // Rewrite the marker behind one todo row after that row was edited, so the
 // notes keep saying what the todo table says (otherwise the next entry save
 // would reconcile the edit away). `previous` identifies the row as it was
-// (assignee + title), `next` carries the new assignee, title and ISO date.
+// (assignee + title), `next` carries the new assignee (or `assignees`, when
+// the edit also gave the todo to further people), title and ISO date.
 //
 // A marker can name several members (`/todo@Anna+Ben task`), one row each.
 // Editing one of them must leave the others alone, so such a marker is split:
@@ -188,7 +189,7 @@ export function rewriteTodoMarker(content, previous, next) {
 
     const edited = buildMarker(
       kind,
-      [next.assignee],
+      next.assignees || [next.assignee],
       next.scheduled || null,
       next.title,
     );
