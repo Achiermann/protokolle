@@ -479,9 +479,12 @@
   display: none;
 }
 
+/* Protocol editor/text: same size as the open-item titles (1rem). */
 .entry-list-detail-panel-content-textarea {
   width: 100%;
   min-height: 250px;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
 .entry-list-detail-panel-content-editable {
@@ -718,13 +721,13 @@
 }
 
 .grouped-list-traktanden .entry-list-detail-panel-content-text {
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: 1rem;
+  line-height: 1.6;
 }
 
 .grouped-list-traktanden .entry-list-detail-panel-content-textarea {
   min-height: 250px;
-  font-size: 0.8125rem;
+  font-size: 1rem;
 }
 
 .grouped-list-traktanden .entry-list-detail-panel-content-toolbar button {
