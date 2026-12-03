@@ -117,12 +117,7 @@ const COLUMNS = [
         .join(", "),
   },
   { key: "name", label: "Venue", value: (v) => v.name },
-  // Only under "Alle": inside one country every row has the same Land.
-  { key: "country", label: "Land", value: (v) => v.country, allOnly: true },
-  // Kanton / Bundesland / Provinz … — labelled per country tab.
-  { key: "canton", label: "Region", value: (v) => v.canton },
-  { key: "city", label: "Stadt", value: (v) => v.city },
-  // Festivals only: when the next edition takes place (free text, see
+  // Festivals only, right after the name: when the next edition takes place (free text, see
   // editionSortKey).
   {
     key: "next_edition",
@@ -130,6 +125,11 @@ const COLUMNS = [
     value: (v) => editionSortKey(v.next_edition),
     festivalOnly: true,
   },
+  // Only under "Alle": inside one country every row has the same Land.
+  { key: "country", label: "Land", value: (v) => v.country, allOnly: true },
+  // Kanton / Bundesland / Provinz … — labelled per country tab.
+  { key: "canton", label: "Region", value: (v) => v.canton },
+  { key: "city", label: "Stadt", value: (v) => v.city },
   { key: "contact", label: "Kontakt", value: (v) => v.contact_name },
   // ✓ / ✗ columns: sort "vorhanden" before "fehlt" (ascending).
   { key: "mail", label: "Mail", value: (v) => (v.contact_email ? "0" : "1") },
@@ -161,8 +161,8 @@ const LIST_COLUMNS = [
   "name",
   "country",
   "canton",
-  "city",
   "next_edition",
+  "city",
   "contact",
   "mail",
   "phone",
