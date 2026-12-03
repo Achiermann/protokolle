@@ -66,8 +66,6 @@ const LABEL_GAP_X = 8;
 // Keep in step with .timeline-ziel-popover's width in timeline.css.
 const POPOVER_WIDTH = 280;
 
-// The kinds of item on the timeline, in filter-bar order. ToDos are numerous
-// and fine-grained, so they're opt-in: off until toggled on.
 // Art of a project made from the timeline. Tour / Konzertphase / Show are booking
 // projects (they also appear in the Booking app); Sonstige stays a plain
 // timeline project.
@@ -80,8 +78,10 @@ const PROJECT_KINDS = [
 const projectKindLabel = (kind) =>
   PROJECT_KINDS.find((k) => k.value === kind)?.label || "Sonstige";
 
+// The kinds of item on the timeline, in filter-bar order. All are shown by
+// default; each can be toggled off in the filter bar.
 const TYPES = ["entry", "todo", "ziel", "project"];
-const DEFAULT_TYPES = ["entry", "ziel", "project"];
+const DEFAULT_TYPES = ["entry", "todo", "ziel", "project"];
 const TYPE_LABELS = {
   entry: "Traktanden",
   todo: "ToDos",
