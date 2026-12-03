@@ -63,6 +63,12 @@
   margin-top: var(--space-4);
 }
 
+.settings-backup-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
 /* Kalender-Abo */
 .settings-hint {
   font-size: 0.875rem;

@@ -12,6 +12,7 @@ import MembersList from "./MembersList";
 import TopicsList from "./TopicsList";
 import CalendarFeed from "./CalendarFeed";
 import MailAccount from "./booking/MailAccount";
+import BackupSection from "./BackupSection";
 import "../../styles/settings.css";
 
 const THEMES = [
@@ -198,6 +199,8 @@ export default function Settings({ app }) {
 
       {/* Themen belong to Protokolle, which only admins can see. */}
       {isAdminRole(role) && <TopicsList />}
+
+      <BackupSection />
     </div>
   );
 }
