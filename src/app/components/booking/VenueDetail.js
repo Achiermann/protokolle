@@ -219,7 +219,7 @@ export default function VenueDetail({ venue, onChange }) {
             </dd>
           </div>
           {(venue.kind || "venue") === "festival" &&
-            field("Nächste Ausgabe", "next_edition")}
+            field("Datum", "next_edition")}
           {field("Status", "status")}
           {select(
             "Relevant",

@@ -74,18 +74,33 @@ const relevantLabel = (v) =>
 const websiteLabel = (url) =>
   url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
 
-// "25.–27.6.2027" / "3.7.–5.7.2027" → "2027-06-25"; "2027, Datum offen" →
-// "2027-99" (after the dated ones of that year); no year → the raw text.
+// Festival "Datum": "19.–25.07.27", "28.01.–21.02.27", "11.09.26",
+// "Mai 27", "Pause" or "–". Sorts through the year by month and day of the
+// first date, whatever the year (a 26 date stands in for an unknown 27 one);
+// a month alone after that month's dates, everything else last.
+const EDITION_MONTHS = {
+  jan: "01",
+  feb: "02",
+  mär: "03",
+  apr: "04",
+  mai: "05",
+  jun: "06",
+  jul: "07",
+  aug: "08",
+  sep: "09",
+  okt: "10",
+  nov: "11",
+  dez: "12",
+};
 const editionSortKey = (text) => {
   if (!text) return null;
-  const year = text.match(/\b(20\d\d)\b/)?.[1];
-  const day = text.match(/(\d{1,2})\.(?:\s*[–-]\s*\d{1,2}\.)?\s*(\d{1,2})\./);
-  if (year && day) {
-    const pad = (n) => n.padStart(2, "0");
-    return `${year}-${pad(day[2])}-${pad(day[1])}`;
-  }
-  return year ? `${year}-99` : text;
+  const date = text.match(/^(\d{2})\.(?:–\d{2}\.)?(\d{2})\./);
+  if (date) return `${date[2]}-${date[1]}`;
+  const month = EDITION_MONTHS[text.slice(0, 3).toLowerCase()];
+  return month ? `${month}-99` : null;
 };
+// Dates of an earlier year (the last edition, 27's not known yet) in grey.
+const isPastEdition = (text) => /\.(2[0-6])$|\s(2[0-6])$/.test(text || "");
 
 // Sortable columns. `value` returns what a column sorts by; text compares
 // alphabetically (de-CH), the Shows column by its earliest date.
@@ -107,11 +122,11 @@ const COLUMNS = [
   // Kanton / Bundesland / Provinz … — labelled per country tab.
   { key: "canton", label: "Region", value: (v) => v.canton },
   { key: "city", label: "Stadt", value: (v) => v.city },
-  // Festivals only: when the next edition takes place (free text). Sorts by
-  // the first date in it ("25.–27.6.2027" → 2027-06-25), text-only last.
+  // Festivals only: when the next edition takes place (free text, see
+  // editionSortKey).
   {
     key: "next_edition",
-    label: "Nächste Ausgabe",
+    label: "Datum",
     value: (v) => editionSortKey(v.next_edition),
     festivalOnly: true,
   },
@@ -464,16 +479,32 @@ export default function BookingVenues() {
           </button>
         );
       }
+      // Name / Region / Stadt: cut off with … in the Festivals list (CSS);
+      // the full text on hover.
       case "name":
-        return venue.name;
       case "city":
-        return venue.city;
+      case "canton":
+        return (
+          <div
+            className={`booking-venue-clip booking-venue-clip-${key}`}
+            title={venue[key] || undefined}
+          >
+            {venue[key]}
+          </div>
+        );
       case "country":
         return venue.country;
-      case "canton":
-        return venue.canton;
       case "next_edition":
-        return venue.next_edition;
+        return isPastEdition(venue.next_edition) ? (
+          <span
+            className="booking-muted"
+            title="Letzte Ausgabe – Datum 2027 noch nicht bekannt"
+          >
+            {venue.next_edition}
+          </span>
+        ) : (
+          venue.next_edition
+        );
       case "address":
         return (
           venue.address && (
@@ -756,7 +787,7 @@ export default function BookingVenues() {
           style={{ "--venues-head-top": `${toolbarHeight}px` }}
         >
           <table
-            className={`entry-list-table booking-venues-table ${activeTagId ? "venue-tagging" : ""}`}
+            className={`entry-list-table booking-venues-table ${kind === "festival" ? "booking-venues-festivals" : ""} ${activeTagId ? "venue-tagging" : ""}`}
           >
             <thead>
               <tr>

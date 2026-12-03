@@ -513,6 +513,26 @@
   white-space: nowrap;
 }
 
+/* Festivals list: Festival / Region / Stadt are cut off with … so the whole
+   table (incl. the Datum column) fits one laptop viewport; full text on
+   hover (title). */
+.booking-venues-festivals .booking-venue-clip {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.booking-venues-festivals .booking-venue-clip-name {
+  max-width: 13rem;
+}
+
+.booking-venues-festivals .booking-venue-clip-canton {
+  max-width: 7rem;
+}
+
+.booking-venues-festivals .booking-venue-clip-city {
+  max-width: 9rem;
+}
+
 /* Eleven countries: the tab strip scrolls sideways when it doesn't fit. */
 .booking-country-tabs {
   overflow-x: auto;
