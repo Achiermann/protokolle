@@ -128,8 +128,8 @@
 
 /* --- Items --- */
 
-/* An item is a label that starts at its date. Every label has the same width
-   (set inline) and reads "dd. Titel" on exactly one line in plain black
+/* An item is a label that starts at its date. Its width is set inline (it
+   grows until the next label on its row) and it reads "dd. Titel" on exactly one line in plain black
    Helvetica; longer text is cut off with "…". The only colour is the stripe at
    its left edge. Width, padding, border, font size and line height feed the
    stacking maths in Timeline.js, so change them together. The plain
@@ -137,7 +137,7 @@
 .timeline-label {
   position: absolute;
   box-sizing: border-box;
-  padding: var(--space-1) var(--space-2) var(--space-1) 10px;
+  padding: var(--space-1) var(--space-2) var(--space-1) 14px;
   /* Transparent border keeps size and position identical to before; the
      stripe sits over its left side. */
   border: 2px solid transparent;
@@ -163,13 +163,13 @@
 
 /* The item's colour, from its colour class: the class's pastel fill, the
    same as the background of the name / topic chips. It is centred on the
-   date (the label starts 2px left of it). */
+   date (the label starts STRIPE_HALF = 4px left of it). */
 .timeline-label-stripe {
   position: absolute;
   top: -2px;
   bottom: -2px;
   left: -2px;
-  width: 4px;
+  width: 8px;
 }
 
 /* A todo shared by several members: neutral, since no one member's colour

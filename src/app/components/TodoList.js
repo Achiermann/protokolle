@@ -24,6 +24,7 @@ import "../../styles/todo-list.css";
 import "../../styles/entry-list.css";
 import "../../styles/filters.css";
 import DateInput from "./DateInput";
+import { formatMemberLabel } from "../../lib/memberName";
 
 // A comment counts as present only when it has visible text (an empty editor can
 // emit stray markup like <br>). This drives the "in Bearbeitung" bucket and the
@@ -269,9 +270,10 @@ export default function TodoList({ onOpenEntry }) {
     if (!name) return <span className="todo-list-item-date">-</span>;
     return (
       <span
-        className={`entry-list-item-topic ${getMemberColorClass(todo.assignee)}`}
+        className={`entry-list-item-topic member-label ${getMemberColorClass(todo.assignee)}`}
+        title={name}
       >
-        {name}
+        {formatMemberLabel(todo.assignee)}
       </span>
     );
   };

@@ -19,6 +19,7 @@ import { useEntriesStore } from "../stores/useEntriesStore";
 import { useProjectsStore } from "../stores/useProjectsStore";
 import { useBookingStore } from "../stores/useBookingStore";
 import { getRectScale, getViewportCssWidth } from "../../lib/appZoom";
+import { formatMemberLabel } from "../../lib/memberName";
 import "../../styles/timeline.css";
 // Member/topic colour chips and the shared popup styling.
 import "../../styles/entry-list.css";
@@ -52,11 +53,16 @@ const MONTH_CHROME_X = 2 * 8;
 // behind the bars, so it never reads as an empty strip.
 const PROJECT_BAR_H = 22;
 const PROJECT_ROW_GAP = 4;
-// Every label has the same width, starts at its date with a coloured stripe
-// and reads "dd. Titel" on exactly one line, cut off with "…" when longer.
+// A label starts at its date with a coloured stripe and reads "dd. Titel" on
+// exactly one line. Stacking reserves LABEL_WIDTH per label; a label then
+// grows to LABEL_MAX_WIDTH (about ten digits more) unless the next label on
+// its row starts earlier, and is cut off with "…" when longer.
 // Keep these in step with .timeline-label in timeline.css: 0.9rem at
 // line-height 1.25 (18px per line), --space-1 padding and a 2px border.
 const LABEL_WIDTH = 176;
+const LABEL_MAX_WIDTH = LABEL_WIDTH + 80;
+// Half the stripe's width: the stripe is centred on the date.
+const STRIPE_HALF = 4;
 const LABEL_LINE_PX = 18;
 const LABEL_CHROME_Y = 2 * 4 + 2 * 2;
 const LABEL_HEIGHT = LABEL_LINE_PX + LABEL_CHROME_Y;
@@ -506,7 +512,7 @@ export default function Timeline({ onOpenEntry }) {
       // The stripe at the label's left edge marks the date, so the label
       // starts there; only near the right end is it pulled back in.
       const labelLeft = Math.min(
-        Math.max(x - 2, 0),
+        Math.max(x - STRIPE_HALF, 0),
         Math.max(stripWidth - LABEL_WIDTH, 0),
       );
       const neighbours = stacked.filter(
@@ -531,6 +537,17 @@ export default function Timeline({ onOpenEntry }) {
       });
       return { ...item, x, text, labelLeft, labelOffset };
     });
+    // Each label may run on up to LABEL_MAX_WIDTH, but stops short of the
+    // next label on its row and of the strip's right end.
+    for (const item of placed) {
+      let limit = Math.min(LABEL_MAX_WIDTH, stripWidth - item.labelLeft);
+      for (const other of placed) {
+        if (other.labelOffset !== item.labelOffset) continue;
+        if (other.labelLeft <= item.labelLeft) continue;
+        limit = Math.min(limit, other.labelLeft - LABEL_GAP_X - item.labelLeft);
+      }
+      item.labelWidth = Math.max(limit, LABEL_WIDTH);
+    }
     const zoneHeight = Math.max(0, ...stacked.map((o) => o.bottom)) + 8;
     return {
       items: placed,
@@ -817,9 +834,10 @@ export default function Timeline({ onOpenEntry }) {
               {assignees.map((name) => (
                 <span
                   key={name}
-                  className={`entry-list-item-topic ${getMemberColorClass(name)}`}
+                  className={`entry-list-item-topic member-label ${getMemberColorClass(name)}`}
+                  title={formatMemberName(name)}
                 >
-                  {formatMemberName(name)}
+                  {formatMemberLabel(name)}
                 </span>
               ))}
             </span>
@@ -1215,7 +1233,7 @@ export default function Timeline({ onOpenEntry }) {
                   style={{
                     left: item.labelLeft,
                     top: labelTop,
-                    width: LABEL_WIDTH,
+                    width: item.labelWidth,
                   }}
                   title={tooltip}
                   onClick={() => handleItemClick(item)}

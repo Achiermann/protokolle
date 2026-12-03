@@ -133,6 +133,21 @@
   -webkit-box-decoration-break: clone;
 }
 
+/* A member's name label: one fixed width (12 characters of the monospace
+   face, see below) everywhere, the name centred and cut off with "…" if it
+   still doesn't fit. Surnames are already shortened to an initial
+   (lib/memberName.js). */
+.entry-list-item-topic.member-label {
+  display: inline-block;
+  box-sizing: content-box;
+  width: 12ch;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
 /* Mimic the inspector's monospace font on the topic text — JetBrains Mono has
    a true 600 weight, so the medium-bold actually renders */
 .main-content .entry-list-item-topic {
