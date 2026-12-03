@@ -41,6 +41,7 @@ export const VENUE_TEXT_FIELDS = [
   "concert_series",
   "phone",
   "kind",
+  "next_edition",
 ];
 
 // Booking › Persona (booking_personas): editable text columns.

@@ -53,6 +53,7 @@ const SEARCH_FIELDS = [
   "status",
   "played_by",
   "concert_series",
+  "next_edition",
 ];
 const searchCache = new WeakMap();
 const searchText = (v) => {
@@ -72,6 +73,19 @@ const relevantLabel = (v) =>
 // "https://www.kiff.ch/" → "kiff.ch"
 const websiteLabel = (url) =>
   url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
+
+// "25.–27.6.2027" / "3.7.–5.7.2027" → "2027-06-25"; "2027, Datum offen" →
+// "2027-99" (after the dated ones of that year); no year → the raw text.
+const editionSortKey = (text) => {
+  if (!text) return null;
+  const year = text.match(/\b(20\d\d)\b/)?.[1];
+  const day = text.match(/(\d{1,2})\.(?:\s*[–-]\s*\d{1,2}\.)?\s*(\d{1,2})\./);
+  if (year && day) {
+    const pad = (n) => n.padStart(2, "0");
+    return `${year}-${pad(day[2])}-${pad(day[1])}`;
+  }
+  return year ? `${year}-99` : text;
+};
 
 // Sortable columns. `value` returns what a column sorts by; text compares
 // alphabetically (de-CH), the Shows column by its earliest date.
@@ -93,6 +107,14 @@ const COLUMNS = [
   // Kanton / Bundesland / Provinz … — labelled per country tab.
   { key: "canton", label: "Region", value: (v) => v.canton },
   { key: "city", label: "Stadt", value: (v) => v.city },
+  // Festivals only: when the next edition takes place (free text). Sorts by
+  // the first date in it ("25.–27.6.2027" → 2027-06-25), text-only last.
+  {
+    key: "next_edition",
+    label: "Nächste Ausgabe",
+    value: (v) => editionSortKey(v.next_edition),
+    festivalOnly: true,
+  },
   { key: "contact", label: "Kontakt", value: (v) => v.contact_name },
   // ✓ / ✗ columns: sort "vorhanden" before "fehlt" (ascending).
   { key: "mail", label: "Mail", value: (v) => (v.contact_email ? "0" : "1") },
@@ -125,6 +147,7 @@ const LIST_COLUMNS = [
   "country",
   "canton",
   "city",
+  "next_edition",
   "contact",
   "mail",
   "phone",
@@ -239,6 +262,7 @@ export default function BookingVenues() {
         (c) =>
           LIST_COLUMNS.includes(c.key) &&
           (!c.allOnly || country === ALL) &&
+          (!c.festivalOnly || kind === "festival") &&
           // The Tag column only once at least one tag exists.
           (c.key !== "tags" || venueTags.length > 0),
       ).map((c) =>
@@ -248,7 +272,7 @@ export default function BookingVenues() {
             ? { ...c, label: kindInfo.singular }
             : c,
       ),
-    [country, kindInfo, venueTags.length],
+    [country, kind, kindInfo, venueTags.length],
   );
 
   // Shows per venue (oldest first), with their project name.
@@ -448,6 +472,8 @@ export default function BookingVenues() {
         return venue.country;
       case "canton":
         return venue.canton;
+      case "next_edition":
+        return venue.next_edition;
       case "address":
         return (
           venue.address && (
