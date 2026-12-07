@@ -1,5 +1,7 @@
 import { createSupabaseAdminClient } from "@/db/supabase-admin";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
+import { getFoerderungen } from "@/data/foerderstellen";
+import { filterByTerritories, fittingProjects } from "@/lib/foerderung";
 
 // GET /api/calendar/<token>.ics — iCal subscription, by the feed's kind:
 //  - "shows": booking shows. Admins get every show of a workspace, members
@@ -9,6 +11,12 @@ import { NEW_VENUE_NAME } from "@/lib/bookingFields";
 //    profile name, matched like the ToDo list: trimmed, case-insensitive).
 //    One-hour events at 10:00 "[Titel] ([Workspace])"; done ones get a
 //    leading "✓ ". ToDos without a date are left out.
+//  - "fristen": the Eingabefristen (data/foerderstellen) of the Förderstellen
+//    in the workspaces' Territorien Schweiz plus the nationwide ones, as
+//    all-day events. Scope "all" = the cantons of all the owner's workspaces
+//    (a workspace without cantons = all of them, as in Finanzen). Programs
+//    open all year have no date and are left out. In workspaces the owner
+//    administers, the description lists the projects a deadline fits.
 // The feed's scope picks the workspaces: "workspace" = only the feed's own,
 // "all" = every workspace the owner belongs to (role checked per workspace).
 // No session: calendar apps can't log in, the secret token is the credential
@@ -96,33 +104,38 @@ export async function GET(request, { params }) {
     }));
 
     const isTodos = feed.kind === "todos";
-    const label = isTodos ? "ToDos" : "Shows";
+    const isFristen = feed.kind === "fristen";
+    const label = isFristen ? "Eingabefristen" : isTodos ? "ToDos" : "Shows";
     const calName = isAll
       ? label
       : `${nameById.get(feed.workspace_id) || ""} ${label}`.trim();
     const lines = [
       "BEGIN:VCALENDAR",
       "VERSION:2.0",
-      `PRODID:-//Protokolle//${isTodos ? "ToDos" : "Booking Shows"}//DE`,
+      `PRODID:-//Protokolle//${isFristen ? "Eingabefristen" : isTodos ? "ToDos" : "Booking Shows"}//DE`,
       "CALSCALE:GREGORIAN",
       "METHOD:PUBLISH",
       `X-WR-CALNAME:${escapeText(calName)}`,
       "X-PUBLISHED-TTL:PT1H",
       "REFRESH-INTERVAL;VALUE=DURATION:PT1H",
     ];
-    for (const workspace of workspaces) {
-      lines.push(
-        ...(isTodos
-          ? await todoEvents(db, feed.user_id, workspace)
-          : await showEvents(db, feed.user_id, workspace)),
-      );
+    if (isFristen) {
+      lines.push(...(await fristEvents(db, workspaces, isAll)));
+    } else {
+      for (const workspace of workspaces) {
+        lines.push(
+          ...(isTodos
+            ? await todoEvents(db, feed.user_id, workspace)
+            : await showEvents(db, feed.user_id, workspace)),
+        );
+      }
     }
     lines.push("END:VCALENDAR");
 
     return new Response(lines.map(fold).join("\r\n") + "\r\n", {
       headers: {
         "Content-Type": "text/calendar; charset=utf-8",
-        "Content-Disposition": `inline; filename="${isTodos ? "todos" : "shows"}.ics"`,
+        "Content-Disposition": `inline; filename="${isFristen ? "eingabefristen" : isTodos ? "todos" : "shows"}.ics"`,
         "Cache-Control": "private, max-age=300",
       },
     });
@@ -283,6 +296,127 @@ async function todoEvents(db, userId, workspace) {
       `SUMMARY:${escapeText(`${todo.done ? "✓ " : ""}${todo.title}${workspace.name ? ` (${workspace.name})` : ""}`)}`,
     );
     if (todo.topic) out.push(`DESCRIPTION:${escapeText(todo.topic)}`);
+    out.push("TRANSP:TRANSPARENT", "END:VEVENT");
+  }
+  return out;
+}
+
+// "YYYY-MM-DD" in Swiss local time.
+const swissToday = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Zurich" }).format(
+    new Date(),
+  );
+
+const nextDay = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+};
+
+// The Eingabefristen of these workspaces' cantons, one all-day event per
+// program and date (a Frist shared by several workspaces comes once). Also
+// the past year's, so a calendar keeps recent deadlines.
+async function fristEvents(db, workspaces, isAll) {
+  const today = swissToday();
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const ids = workspaces.map((w) => w.id);
+  const adminIds = workspaces
+    .filter((w) => isAdminRole(w.role))
+    .map((w) => w.id);
+  const [{ data: settings }, { data: timeline }, { data: booking }] =
+    await Promise.all([
+      ids.length
+        ? db
+            .from("finance_settings")
+            .select("workspace_id, territories")
+            .in("workspace_id", ids)
+        : { data: [] },
+      // Projects (for "Eignet sich für") only where the owner is admin —
+      // Finanzen is admins only.
+      adminIds.length
+        ? db
+            .from("projects")
+            .select("id, workspace_id, name, kind, start_date, end_date")
+            .in("workspace_id", adminIds)
+        : { data: [] },
+      adminIds.length
+        ? db
+            .from("booking_projects")
+            .select("id, workspace_id, name, kind, start_date, end_date")
+            .in("workspace_id", adminIds)
+        : { data: [] },
+    ]);
+  const territoriesByWs = new Map(
+    (settings || []).map((s) => [s.workspace_id, s.territories || []]),
+  );
+  const projects = [...(timeline || []), ...(booking || [])];
+
+  // Past year's and upcoming dates of every program.
+  const programs = new Map();
+  for (const item of [...getFoerderungen(yearAgo), ...getFoerderungen(today)]) {
+    const known = programs.get(item.id);
+    const dates = new Set([
+      ...(known?.eingabefristen || []),
+      ...(item.eingabefristen || []),
+    ]);
+    programs.set(item.id, { ...item, eingabefristen: [...dates].sort() });
+  }
+  const all = [...programs.values()];
+
+  // id:date → { item, date, fits: Map(projectKey → label) }
+  const events = new Map();
+  for (const workspace of workspaces) {
+    const items = filterByTerritories(all, territoriesByWs.get(workspace.id));
+    const own = projects.filter((p) => p.workspace_id === workspace.id);
+    for (const item of items) {
+      for (const date of item.eingabefristen) {
+        const key = `${item.id}:${date}`;
+        if (!events.has(key)) events.set(key, { item, date, fits: new Map() });
+        if (date < today) continue;
+        for (const project of fittingProjects(item, date, own, today)) {
+          events
+            .get(key)
+            .fits.set(
+              `${workspace.id}:${project.id}`,
+              isAll && workspace.name
+                ? `${project.name} (${workspace.name})`
+                : project.name,
+            );
+        }
+      }
+    }
+  }
+
+  const out = [];
+  const sorted = [...events.values()].sort((a, b) =>
+    a.date.localeCompare(b.date),
+  );
+  for (const { item, date, fits } of sorted) {
+    const description = [
+      item.stadt || item.kanton || "Schweizweit",
+      fits.size ? `Eignet sich für: ${[...fits.values()].join(", ")}` : null,
+      item.source_url,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    // A stable UID per program and date: the program's name, not its
+    // position in the list, so adding a Förderstelle doesn't shuffle them.
+    const uidBase = `${item.förderstelle}|${item.förderformat}`
+      .normalize("NFKD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^A-Za-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .toLowerCase();
+    out.push(
+      "BEGIN:VEVENT",
+      `UID:${uidBase}-${icsDate(date)}@protokolle-fristen`,
+      `DTSTAMP:${stamp(`${item.verifiedAt || today}T00:00:00Z`)}`,
+      `DTSTART;VALUE=DATE:${icsDate(date)}`,
+      `DTEND;VALUE=DATE:${icsDate(nextDay(date))}`,
+      `SUMMARY:${escapeText(`Eingabefrist ${item.förderstelle}: ${item.förderformat}`)}`,
+      `DESCRIPTION:${escapeText(description)}`,
+    );
+    if (item.source_url) out.push(`URL:${item.source_url}`);
     out.push("TRANSP:TRANSPARENT", "END:VEVENT");
   }
   return out;

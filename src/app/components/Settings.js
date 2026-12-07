@@ -239,6 +239,9 @@ export default function Settings({ app }) {
 
       {workspace && <CalendarFeed key={`${workspace.id}-shows`} kind="shows" />}
       {workspace && <CalendarFeed key={`${workspace.id}-todos`} kind="todos" />}
+      {workspace && (
+        <CalendarFeed key={`${workspace.id}-fristen`} kind="fristen" />
+      )}
 
       {/* Booking › Mailout sends from this mailbox (admins only). */}
       {app === "b" && isAdminRole(role) && <MailAccount />}

@@ -2,6 +2,7 @@
 // Re-verify each source annually (open the URL, check that the patterns/dates
 // still match) and bump `verifiedAt`. The Eingabefristen UI surfaces the oldest
 // verifiedAt as a "Stand"-badge so stale data is visible.
+// A program may carry its own sourceUrl when it has a page of its own.
 
 const ZH_FEB_MAY_SEP_NOV = [
   { month: 2, day: 1 },
@@ -21,8 +22,29 @@ const PROHELVETIA_MAR_SEP = [
   { month: 9, day: 1 },
 ];
 
+// Pro Helvetia Internationale Präsenz, Gesuche über CHF 50'000.
+const PROHELVETIA_QUARTERLY = [
+  { month: 3, day: 1 },
+  { month: 6, day: 1 },
+  { month: 9, day: 1 },
+  { month: 12, day: 1 },
+];
+
 // Schwyz publishes a fresh deadline calendar each year — extend annually.
-const SCHWYZ_DEADLINES = ['2026-01-02', '2026-03-06', '2026-06-05', '2026-08-14', '2026-10-23'];
+// 2027 as published on sz.ch (checked 2026-12-07; 1. Januar 2027 is what
+// the Kanton lists, although it's a holiday).
+const SCHWYZ_DEADLINES = [
+  '2026-01-02',
+  '2026-03-06',
+  '2026-06-05',
+  '2026-08-14',
+  '2026-10-23',
+  '2027-01-01',
+  '2027-03-05',
+  '2027-05-21',
+  '2027-08-27',
+  '2027-10-22',
+];
 
 // Stiftung Pro Innerrhoden (via Kulturamt Appenzell I.Rh.): the Stiftungsrat
 // meets about four times a year (meist Februar, Juni, September, November);
@@ -48,7 +70,7 @@ export const SOURCES = [
     förderstelle: 'Fachstelle Kultur Kanton Zürich',
     kanton: 'Zürich',
     stadt: null,
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Projektbeiträge',
@@ -56,6 +78,8 @@ export const SOURCES = [
         deadlines: { type: 'annual', monthDays: ZH_FEB_MAY_SEP_NOV },
       },
       {
+        // Förderperiode 2027–29 (Eingabe 31.05.2026); the next call is for
+        // 2030–32 — add its date once zh.ch publishes it.
         förderformat: 'Mehrjährige Förderung Gruppen',
         förderbereiche: FOUR_CATEGORIES,
         deadlines: { type: 'fixed', dates: ['2026-05-31'] },
@@ -68,7 +92,7 @@ export const SOURCES = [
     förderstelle: 'Kulturförderung Stadt Winterthur',
     kanton: 'Zürich',
     stadt: 'Winterthur',
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Projekt-/Programmbeitrag (Konzerte in Winterthur)',
@@ -93,7 +117,7 @@ export const SOURCES = [
     förderstelle: 'Stadt Zürich Kulturförderung',
     kanton: 'Zürich',
     stadt: 'Zürich',
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Musikproduktionsbeitrag Jazz/Rock/Pop',
@@ -113,7 +137,7 @@ export const SOURCES = [
     förderstelle: 'Kulturförderung Kanton Schwyz',
     kanton: 'Schwyz',
     stadt: null,
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Beitragsgesuche',
@@ -149,7 +173,7 @@ export const SOURCES = [
     förderstelle: 'Migros Kulturprozent Zürich',
     kanton: 'Zürich',
     stadt: 'Zürich',
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Kulturprozent (ganzjährig, 6 Wochen vor Veranstaltung)',
@@ -163,12 +187,28 @@ export const SOURCES = [
     förderstelle: 'Pro Helvetia',
     kanton: null,
     stadt: null,
-    verifiedAt: '2026-04-30',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         förderformat: 'Kreation und Produktion: aktuelle Musik',
         förderbereiche: ['Tonträgerproduktion', 'Promotion und Diffusion'],
         deadlines: { type: 'annual', monthDays: PROHELVETIA_MAR_SEP },
+      },
+      {
+        // Tourneen und Auftritte im Ausland (no tours within Switzerland,
+        // per the Musik FAQ). Up to CHF 50'000 open all year: 8 weeks
+        // (≤ CHF 25'000) or 4 months before the tour starts.
+        sourceUrl: 'https://prohelvetia.ch/de/foerderung-finden/internationale-prasenz/',
+        förderformat:
+          'Internationale Präsenz (ganzjährig, 8 Wochen bzw. 4 Monate vor Tourneestart)',
+        förderbereiche: ['Konzerttournee Ausland'],
+        deadlines: { type: 'open' },
+      },
+      {
+        sourceUrl: 'https://prohelvetia.ch/de/foerderung-finden/internationale-prasenz/',
+        förderformat: "Internationale Präsenz (Gesuche über CHF 50'000)",
+        förderbereiche: ['Konzerttournee Ausland'],
+        deadlines: { type: 'annual', monthDays: PROHELVETIA_QUARTERLY },
       },
     ],
   },
@@ -177,7 +217,7 @@ export const SOURCES = [
     förderstelle: 'Fondation SUISA',
     kanton: null,
     stadt: null,
-    verifiedAt: '2026-08-17',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         // Förderreglement (13.12.2022) excludes Tonträger («studiotechnische Aufnahmen …
@@ -198,7 +238,7 @@ export const SOURCES = [
     förderstelle: 'Schweizerische Interpretenstiftung SIS',
     kanton: null,
     stadt: null,
-    verifiedAt: '2026-08-17',
+    verifiedAt: '2026-12-07',
     programs: [
       {
         // Max. CHF 5000 pro Gesuch; Audio-/Videoproduktionen sind ausgeschlossen.
@@ -243,7 +283,7 @@ export function getFoerderungen(today = todayIso()) {
       förderformat: p.förderformat,
       förderbereiche: p.förderbereiche,
       eingabefristen: generateDeadlines(p.deadlines, today),
-      source_url: source.sourceUrl,
+      source_url: p.sourceUrl || source.sourceUrl,
       verifiedAt: source.verifiedAt,
     }))
   );

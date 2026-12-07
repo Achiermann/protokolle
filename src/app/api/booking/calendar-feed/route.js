@@ -5,11 +5,12 @@ import { bookingContext, jsonError } from "@/lib/bookingApi";
 
 // The caller's calendar subscription links for the current workspace
 // (Einstellungen › Kalender-Abo). ?kind=shows (default) = booking shows,
-// ?kind=todos = the caller's own scheduled ToDos; one token per kind. Each
+// ?kind=todos = the caller's own scheduled ToDos, ?kind=fristen = the
+// Eingabefristen of the workspace's cantons; one token per kind. Each
 // feed has a scope: this workspace only, or all of the caller's workspaces.
 // RLS: everyone manages only their own rows.
 
-const KINDS = ["shows", "todos"];
+const KINDS = ["shows", "todos", "fristen"];
 const kindOf = (request) => {
   const kind = new URL(request.url).searchParams.get("kind") || "shows";
   return KINDS.includes(kind) ? kind : null;

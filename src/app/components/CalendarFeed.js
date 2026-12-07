@@ -5,6 +5,7 @@ import {
   CalendarDays,
   CalendarPlus,
   CalendarCheck,
+  CalendarClock,
   Copy,
   RefreshCw,
 } from "lucide-react";
@@ -17,6 +18,12 @@ import toast from "react-hot-toast";
 const FEEDS = {
   shows: { title: "Kalender-Abo Shows", icon: CalendarDays, color: 5 },
   todos: { title: "Kalender-Abo ToDos", icon: CalendarCheck, color: 6 },
+  fristen: {
+    title: "Kalender-Abo Eingabefristen",
+    icon: CalendarClock,
+    color: 7,
+    hint: "Eingabefristen der Förderstellen in den Territorien Schweiz des Workspace (bei «Alle Workspaces»: aller deine Workspaces) und der schweizweiten.",
+  },
 };
 
 const SCOPES = [
@@ -102,6 +109,9 @@ export default function CalendarFeed({ kind = "shows" }) {
       </SettingsSectionTitle>
       {url ? (
         <>
+          {FEEDS[kind].hint && (
+            <p className="settings-hint">{FEEDS[kind].hint}</p>
+          )}
           <div className="member-toggle-group settings-calendar-scope">
             {SCOPES.map((option) => (
               <button
