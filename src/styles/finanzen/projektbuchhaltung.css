@@ -267,3 +267,8 @@
   color: var(--color-text);
   cursor: pointer;
 }
+
+/* "Neues Projekt": the Timeline's project popup, between the two tab rows. */
+.ledger-new-project {
+  margin-bottom: var(--space-2);
+}

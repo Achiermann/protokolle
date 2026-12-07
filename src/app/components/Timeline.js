@@ -24,6 +24,11 @@ import "../../styles/timeline.css";
 // Member/topic colour chips and the shared popup styling.
 import "../../styles/entry-list.css";
 import DateInput from "./DateInput";
+import {
+  PROJECT_KINDS,
+  createProjectOfKind,
+  projectKindLabel,
+} from "@/lib/projectKinds";
 
 // The strip spans a year back to three years ahead and scrolls sideways; the
 // scope (this month → +X months) sets how much of it fills the frame, and
@@ -77,17 +82,7 @@ const LABEL_GAP_X = 8;
 // Keep in step with .timeline-ziel-popover's width in timeline.css.
 const POPOVER_WIDTH = 280;
 
-// Art of a project made from the timeline. Tour / Konzertphase / Show are booking
-// projects (they also appear in the Booking app); Sonstige stays a plain
-// timeline project.
-const PROJECT_KINDS = [
-  { value: "sonstige", label: "Sonstige" },
-  { value: "tour", label: "Tour" },
-  { value: "konzertphase", label: "Konzertphase" },
-  { value: "show", label: "Show" },
-];
-const projectKindLabel = (kind) =>
-  PROJECT_KINDS.find((k) => k.value === kind)?.label || "Sonstige";
+// Art of a project: see lib/projectKinds (shared with Finanzen).
 
 // The kinds of item on the timeline, in filter-bar order. All are shown by
 // default; each can be toggled off in the filter bar.
@@ -387,7 +382,7 @@ export default function Timeline({ onOpenEntry }) {
         ...p,
         key: `t-${p.id}`,
         source: "timeline",
-        kind: "sonstige",
+        kind: p.kind || "sonstige",
       })),
       ...bookingProjects
         .filter((p) => p.start_date && p.end_date)
@@ -682,22 +677,18 @@ export default function Timeline({ onOpenEntry }) {
       return;
     }
     try {
-      if (projectKind === "sonstige") {
-        await addProject({
+      // Tour / Konzertphase / Show: a booking project, shown in the Booking
+      // app; the other kinds stay timeline projects.
+      await createProjectOfKind(
+        {
           name: projectName.trim(),
-          start_date: projectStart,
-          end_date: projectEnd,
-          exclude_from_ledger: projectExcludeLedger,
-        });
-      } else {
-        // Tour / Konzertphase / Show: a booking project, shown in the Booking app.
-        await createBookingProject(projectName.trim(), {
           kind: projectKind,
           start_date: projectStart,
           end_date: projectEnd,
           exclude_from_ledger: projectExcludeLedger,
-        });
-      }
+        },
+        { addProject, createBookingProject },
+      );
       toast.success("Projekt erstellt");
       setShowProjectForm(false);
     } catch (error) {
@@ -1365,6 +1356,12 @@ export default function Timeline({ onOpenEntry }) {
               {projectKindLabel(editingProject.kind)} · auch in Booking
             </span>
           )}
+          {editingProject.source === "timeline" &&
+            editingProject.kind !== "sonstige" && (
+              <span className="timeline-project-kind">
+                {projectKindLabel(editingProject.kind)}
+              </span>
+            )}
           <input
             type="text"
             value={editingProject.name}

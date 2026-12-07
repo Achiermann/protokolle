@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/db/supabase-server";
 import { cookies } from "next/headers";
+import { TIMELINE_KINDS } from "@/lib/projectKinds";
 
 // Workspace projects: a named span of time (start_date → end_date, both
 // inclusive), shown as a bar across the top of the timeline.
@@ -49,8 +50,9 @@ export async function GET() {
   }
 }
 
-// POST /api/projects — create a project (name + start/end date,
-// exclude_from_ledger?).
+// POST /api/projects — create a project (name + start/end date, kind?,
+// exclude_from_ledger?). kind: Sonstige / Tonträgerproduktion / Promotion
+// (migration 0057); Tour / Konzertphase / Show go to /api/booking/projects.
 export async function POST(request) {
   try {
     const cookieStore = await cookies();
@@ -100,6 +102,7 @@ export async function POST(request) {
           name: body.name.trim(),
           start_date: body.start_date,
           end_date: body.end_date,
+          kind: TIMELINE_KINDS.includes(body.kind) ? body.kind : "sonstige",
           // "Nicht in Buchhaltung": keeps it out of Finanzen ›
           // Projektbuchhaltung.
           exclude_from_ledger: body.exclude_from_ledger === true,

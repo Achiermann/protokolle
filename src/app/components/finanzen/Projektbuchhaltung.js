@@ -7,6 +7,10 @@ import { useFinanceStore } from "../../stores/useFinanceStore";
 import EditableField from "../booking/EditableField";
 import ConfirmDialog from "../ConfirmDialog";
 import { formatDate } from "../booking/bookingFormat";
+import DateInput from "../DateInput";
+import { useProjectsStore } from "../../stores/useProjectsStore";
+import { useBookingStore } from "../../stores/useBookingStore";
+import { PROJECT_KINDS, createProjectOfKind } from "@/lib/projectKinds";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 import "../../../styles/finanzen/projektbuchhaltung.css";
@@ -128,10 +132,18 @@ export default function Projektbuchhaltung() {
   const loaded = useFinanceStore((s) => s.loaded);
   const loading = useFinanceStore((s) => s.loading);
   const ensureFinance = useFinanceStore((s) => s.ensureFinance);
-  const createProject = useFinanceStore((s) => s.createProject);
+  const fetchFinance = useFinanceStore((s) => s.fetchFinance);
+  const addProject = useProjectsStore((s) => s.addProject);
+  const createBookingProject = useBookingStore((s) => s.createProject);
 
   const [selected, setSelected] = useState(OVERVIEW);
   const [creating, setCreating] = useState(false);
+  // "Neues Projekt": Name, Art and Zeitraum first, as in the Timeline.
+  const [showForm, setShowForm] = useState(false);
+  const [newName, setNewName] = useState("");
+  const [newKind, setNewKind] = useState("sonstige");
+  const [newStart, setNewStart] = useState("");
+  const [newEnd, setNewEnd] = useState("");
 
   const project = projects.find((p) => p.id === selected) || null;
   const view = project ? project.id : OVERVIEW;
@@ -155,17 +167,46 @@ export default function Projektbuchhaltung() {
     return () => observer.disconnect();
   }, []);
 
-  // "Neues Projekt", "Neues Projekt 2", … — renamed afterwards in its head.
-  const handleNewProject = async () => {
-    const names = new Set(projects.map((p) => p.name));
-    let name = "Neues Projekt";
-    for (let n = 2; names.has(name); n += 1) name = `Neues Projekt ${n}`;
+  const openForm = () => {
+    setNewName("");
+    setNewKind("sonstige");
+    setNewStart("");
+    setNewEnd("");
+    setShowForm(true);
+  };
+
+  // Made where Protokolle makes it: Tour / Konzertphase / Show as a Booking
+  // project, the other kinds as a Timeline project. Its ledger project comes
+  // from the database (migration 0053); once loaded, its tab opens.
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    if (!newName.trim() || !newStart || !newEnd) return;
+    if (newEnd < newStart) {
+      toast.error("Ende liegt vor dem Start");
+      return;
+    }
     setCreating(true);
     try {
-      const item = await createProject(name);
-      setSelected(item.id);
+      const { source, item } = await createProjectOfKind(
+        {
+          name: newName.trim(),
+          kind: newKind,
+          start_date: newStart,
+          end_date: newEnd,
+        },
+        { addProject, createBookingProject },
+      );
+      setShowForm(false);
+      await fetchFinance({ silent: true });
+      const link =
+        source === "booking" ? "booking_project_id" : "timeline_project_id";
+      const ledger = useFinanceStore
+        .getState()
+        .projects.find((p) => p[link] === item.id);
+      if (ledger) setSelected(ledger.id);
+      toast.success("Projekt erstellt");
     } catch (error) {
-      toast.error(error.message);
+      toast.error(error.message || "Projekt konnte nicht erstellt werden");
     } finally {
       setCreating(false);
     }
@@ -205,13 +246,75 @@ export default function Projektbuchhaltung() {
           <button
             type="button"
             className="booking-tab booking-add-button"
-            onClick={handleNewProject}
-            disabled={creating}
+            onClick={openForm}
+            disabled={creating || showForm}
           >
             <Plus size={14} />
             Neues Projekt
           </button>
         </div>
+
+        {showForm && (
+          <form
+            className="entry-list-detail-panel-member-dropdown entry-list-schedule-popup ledger-new-project"
+            onSubmit={handleCreate}
+          >
+            <div className="entry-list-schedule-popup-row">
+              <input
+                type="text"
+                className="entry-list-schedule-popup-title"
+                placeholder="Projekt..."
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                autoFocus
+              />
+              <select
+                aria-label="Art"
+                title="Art"
+                value={newKind}
+                onChange={(e) => setNewKind(e.target.value)}
+              >
+                {PROJECT_KINDS.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+              <DateInput
+                aria-label="Start"
+                title="Start"
+                value={newStart}
+                onChange={(value) => {
+                  setNewStart(value);
+                  // Keep the span valid: an end before the new start follows.
+                  if (value && newEnd && newEnd < value) setNewEnd(value);
+                }}
+                required
+              />
+              <DateInput
+                aria-label="Ende"
+                title="Ende"
+                value={newEnd}
+                min={newStart}
+                onChange={setNewEnd}
+              />
+              <button
+                type="submit"
+                className="primary"
+                disabled={creating || !newName.trim() || !newStart || !newEnd}
+              >
+                OK
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setShowForm(false)}
+              >
+                Abbrechen
+              </button>
+            </div>
+          </form>
+        )}
       </div>
 
       {loading && !loaded && <p>Buchhaltung wird geladen...</p>}
@@ -239,8 +342,8 @@ export default function Projektbuchhaltung() {
 }
 
 // *** ÜBERSICHT ***
-// Every project with its totals, then Einnahmen / Ausgaben per Kategorie
-// across all projects.
+// Every project with its totals, then the Offene Auslagen and Offene
+// Posten across all projects.
 function Overview({ projects, entries, onOpenProject, headTop }) {
   const rows = useMemo(
     () =>
@@ -291,26 +394,6 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
     return [...map.entries()]
       .map(([person, t]) => ({ person, ...t }))
       .sort((a, b) => a.person.localeCompare(b.person, "de"));
-  }, [entries]);
-
-  const categories = useMemo(() => {
-    const map = new Map();
-    for (const e of entries) {
-      const key = e.category || "";
-      const row = map.get(key) || { income: 0, expense: 0 };
-      if (e.direction === "in") row.income += Number(e.amount);
-      else row.expense += Number(e.amount);
-      map.set(key, row);
-    }
-    return [...map.entries()]
-      .map(([category, t]) => ({ category, ...t }))
-      .sort((a, b) =>
-        !a.category
-          ? 1
-          : !b.category
-            ? -1
-            : a.category.localeCompare(b.category, "de"),
-      );
   }, [entries]);
 
   if (projects.length === 0) {
@@ -435,38 +518,6 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
         entries={entries}
         onOpenProject={onOpenProject}
       />
-
-      {categories.length > 0 && (
-        <>
-          <h3 className="ledger-subtitle">Nach Kategorie</h3>
-          <div className="booking-venues-scroll">
-            <table className="entry-list-table booking-venues-table ledger-table">
-              <thead>
-                <tr>
-                  <th>Kategorie</th>
-                  <th className="ledger-num">Einnahmen</th>
-                  <th className="ledger-num">Ausgaben</th>
-                  <th className="ledger-num">Saldo</th>
-                  <th aria-hidden="true" />
-                </tr>
-              </thead>
-              <tbody>
-                {categories.map((c) => (
-                  <tr key={c.category} className="entry-list-table-row">
-                    <td>{c.category || "Ohne Kategorie"}</td>
-                    <td className="ledger-num">{formatMoney(c.income)}</td>
-                    <td className="ledger-num">{formatMoney(c.expense)}</td>
-                    <td className="ledger-num">
-                      {formatMoney(c.income - c.expense)}
-                    </td>
-                    <td />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
-      )}
     </>
   );
 }
