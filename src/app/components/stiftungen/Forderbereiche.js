@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
-import { getFoerderungen } from "../../../data/foerderstellen";
+import { getFoerderstellen } from "../../../data/foerderstellen";
 import { formatDate } from "../booking/bookingFormat";
 import { useFinanceStore } from "../../stores/useFinanceStore";
 import {
@@ -21,16 +21,7 @@ const PROJEKTE_OPTIONS = [
   "Promotion und Diffusion",
 ];
 
-// "Projektförderung … (laufend, 3 Monate vor Projektstart)" → name + note,
-// so the note gets its own "Eingabe" column.
-const splitFormat = (format) => {
-  const match = /^(.*?)\s*\(([^()]*)\)$/.exec(format || "");
-  return match
-    ? { name: match[1], note: match[2] }
-    : { name: format || "", note: null };
-};
-
-// Where a program applies: city, else canton, else nationwide.
+// Where a Förderstelle applies: city, else canton, else nationwide.
 const regionLabel = (item) =>
   item.stadt
     ? `${item.stadt} (${item.kanton})`
@@ -81,7 +72,7 @@ export default function Forderbereiche() {
   const today = new Date().toISOString().slice(0, 10);
   const territories = useFinanceStore((state) => state.territories);
   // Only the workspace's cantons and the nationwide Förderstellen.
-  const items = filterByTerritories(getFoerderungen(today), territories);
+  const items = filterByTerritories(getFoerderstellen(today), territories);
   const [activeKantons, setActiveKantons] = useState(() => new Set());
   const [activeProjekte, setActiveProjekte] = useState(() => new Set());
 
@@ -170,7 +161,7 @@ export default function Forderbereiche() {
               <thead>
                 <tr>
                   <th>Stelle</th>
-                  <th>Fördergefäss</th>
+                  <th>Förderbereiche</th>
                   <th className="booking-venue-geo">Region</th>
                   <th>Nächste Eingabefrist</th>
                   <th>Eingabe</th>
@@ -179,23 +170,25 @@ export default function Forderbereiche() {
               </thead>
               <tbody>
                 {filtered.map((item) => {
-                  const { name, note } = splitFormat(item.förderformat);
-                  const nextDeadline = item.eingabefristen?.[0];
                   return (
                     <tr key={item.id} className="entry-list-table-row">
                       <td className="booking-venue-name">
                         {item.förderstelle}
                       </td>
-                      <td>{name || "—"}</td>
+                      <td>{item.förderbereiche.join(", ")}</td>
                       <td className="booking-venue-geo">{regionLabel(item)}</td>
                       <td className="forderbereiche-frist">
-                        {item.eingabefristen === null
-                          ? "laufend"
-                          : nextDeadline
-                            ? formatDate(nextDeadline)
-                            : "noch offen"}
+                        {item.nextDeadline
+                          ? formatDate(item.nextDeadline)
+                          : item.hasFixed
+                            ? "noch offen"
+                            : "laufend"}
                       </td>
-                      <td className="booking-muted">{note || "—"}</td>
+                      <td className="booking-muted">
+                        {item.laufend.length
+                          ? `laufend, ${item.laufend.join("; ")}`
+                          : "—"}
+                      </td>
                       <td>
                         {item.source_url && (
                           <a

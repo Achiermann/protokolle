@@ -1167,7 +1167,7 @@ export default function Timeline({
 
       {showProjectForm && (
         <form
-          className="entry-list-detail-panel-member-dropdown entry-list-schedule-popup"
+          className="entry-list-detail-panel-member-dropdown entry-list-schedule-popup project-new-popup"
           onSubmit={handleProjectFormSubmit}
         >
           <div className="entry-list-schedule-popup-row">

@@ -28,16 +28,16 @@ export function filterByTerritories(items, territories) {
   return items.filter((item) => item.kanton == null || picked.has(item.kanton));
 }
 
-// Eingabefristen › "Eignet sich für": the workspace's projects a program
-// fits. A project fits when its Art maps to one of the program's
-// Förderbereiche (lib/projectKinds), it hasn't ended, and — since a Gesuch
-// goes in before the project — it starts after the deadline (open programs:
-// after today). Projects without dates fit any deadline.
+// Eingabefristen › "Eignet sich für": the workspace's projects an
+// Eingabefrist (a row of getEingabefristen) fits. A project fits when its
+// Art maps to one of the row's Förderbereiche (lib/projectKinds), it hasn't
+// ended, and — since a Gesuch goes in before the project — it starts after
+// the deadline; for open rows ("laufend") at least the row's lead time
+// (leadDays) after today. Projects without dates fit any deadline.
 //   projects: [{ id, name, kind, start_date, end_date }]
-//   deadline: "YYYY-MM-DD", or null for a program that is always open
-export function fittingProjects(item, deadline, projects, today) {
-  const bereiche = new Set(item.förderbereiche || []);
-  const cutoff = deadline || today;
+export function fittingProjects(row, projects, today) {
+  const bereiche = new Set(row.förderbereiche || []);
+  const cutoff = row.date || addDays(today, row.leadDays || 0);
   return projects.filter((project) => {
     const bereich = KIND_FOERDERBEREICH[project.kind];
     if (!bereich || !bereiche.has(bereich)) return false;
@@ -45,4 +45,10 @@ export function fittingProjects(item, deadline, projects, today) {
     if (project.start_date && project.start_date <= cutoff) return false;
     return true;
   });
+}
+
+function addDays(iso, days) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
 }

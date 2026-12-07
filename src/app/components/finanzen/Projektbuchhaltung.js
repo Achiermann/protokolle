@@ -297,7 +297,7 @@ export default function Projektbuchhaltung() {
 
         {showForm && (
           <form
-            className="entry-list-detail-panel-member-dropdown entry-list-schedule-popup ledger-new-project"
+            className="entry-list-detail-panel-member-dropdown entry-list-schedule-popup ledger-new-project project-new-popup"
             onSubmit={handleCreate}
           >
             <div className="entry-list-schedule-popup-row">

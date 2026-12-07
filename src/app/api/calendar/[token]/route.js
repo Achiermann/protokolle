@@ -1,6 +1,6 @@
 import { createSupabaseAdminClient } from "@/db/supabase-admin";
 import { NEW_VENUE_NAME } from "@/lib/bookingFields";
-import { getFoerderungen } from "@/data/foerderstellen";
+import { getEingabefristen } from "@/data/foerderstellen";
 import { filterByTerritories, fittingProjects } from "@/lib/foerderung";
 
 // GET /api/calendar/<token>.ics — iCal subscription, by the feed's kind:
@@ -13,10 +13,11 @@ import { filterByTerritories, fittingProjects } from "@/lib/foerderung";
 //    leading "✓ ". ToDos without a date are left out.
 //  - "fristen": the Eingabefristen (data/foerderstellen) of the Förderstellen
 //    in the workspaces' Territorien Schweiz plus the nationwide ones, as
-//    all-day events. Scope "all" = the cantons of all the owner's workspaces
-//    (a workspace without cantons = all of them, as in Finanzen). Programs
-//    open all year have no date and are left out. In workspaces the owner
-//    administers, the description lists the projects a deadline fits.
+//    all-day events, one per Förderstelle and date. Scope "all" = the
+//    cantons of all the owner's workspaces (a workspace without cantons =
+//    all of them, as in Finanzen). Open ("laufend") Fristen have no date and
+//    are left out. In workspaces the owner administers, the description
+//    lists the projects a deadline fits.
 // The feed's scope picks the workspaces: "workspace" = only the feed's own,
 // "all" = every workspace the owner belongs to (role checked per workspace).
 // No session: calendar apps can't log in, the secret token is the credential
@@ -314,7 +315,7 @@ const nextDay = (iso) => {
 };
 
 // The Eingabefristen of these workspaces' cantons, one all-day event per
-// program and date (a Frist shared by several workspaces comes once). Also
+// Förderstelle and date (a Frist shared by several workspaces comes once). Also
 // the past year's, so a calendar keeps recent deadlines.
 async function fristEvents(db, workspaces, isAll) {
   const today = swissToday();
@@ -351,57 +352,53 @@ async function fristEvents(db, workspaces, isAll) {
   );
   const projects = [...(timeline || []), ...(booking || [])];
 
-  // Past year's and upcoming dates of every program.
-  const programs = new Map();
-  for (const item of [...getFoerderungen(yearAgo), ...getFoerderungen(today)]) {
-    const known = programs.get(item.id);
-    const dates = new Set([
-      ...(known?.eingabefristen || []),
-      ...(item.eingabefristen || []),
-    ]);
-    programs.set(item.id, { ...item, eingabefristen: [...dates].sort() });
+  // Past year's and upcoming fixed dates (open ones have no date).
+  const rows = new Map();
+  for (const row of [
+    ...getEingabefristen(yearAgo),
+    ...getEingabefristen(today),
+  ]) {
+    if (row.date) rows.set(row.id, row);
   }
-  const all = [...programs.values()];
+  const all = [...rows.values()];
 
-  // id:date → { item, date, fits: Map(projectKey → label) }
+  // row id → { row, fits: Map(projectKey → label) }
   const events = new Map();
   for (const workspace of workspaces) {
     const items = filterByTerritories(all, territoriesByWs.get(workspace.id));
     const own = projects.filter((p) => p.workspace_id === workspace.id);
-    for (const item of items) {
-      for (const date of item.eingabefristen) {
-        const key = `${item.id}:${date}`;
-        if (!events.has(key)) events.set(key, { item, date, fits: new Map() });
-        if (date < today) continue;
-        for (const project of fittingProjects(item, date, own, today)) {
-          events
-            .get(key)
-            .fits.set(
-              `${workspace.id}:${project.id}`,
-              isAll && workspace.name
-                ? `${project.name} (${workspace.name})`
-                : project.name,
-            );
-        }
+    for (const row of items) {
+      if (!events.has(row.id)) events.set(row.id, { row, fits: new Map() });
+      if (row.date < today) continue;
+      for (const project of fittingProjects(row, own, today)) {
+        events
+          .get(row.id)
+          .fits.set(
+            `${workspace.id}:${project.id}`,
+            isAll && workspace.name
+              ? `${project.name} (${workspace.name})`
+              : project.name,
+          );
       }
     }
   }
 
   const out = [];
   const sorted = [...events.values()].sort((a, b) =>
-    a.date.localeCompare(b.date),
+    a.row.date.localeCompare(b.row.date),
   );
-  for (const { item, date, fits } of sorted) {
+  for (const { row, fits } of sorted) {
     const description = [
-      item.stadt || item.kanton || "Schweizweit",
+      row.stadt || row.kanton || "Schweizweit",
+      `Förderbereiche: ${row.förderbereiche.join(", ")}`,
       fits.size ? `Eignet sich für: ${[...fits.values()].join(", ")}` : null,
-      item.source_url,
+      row.source_url,
     ]
       .filter(Boolean)
       .join("\n");
-    // A stable UID per program and date: the program's name, not its
-    // position in the list, so adding a Förderstelle doesn't shuffle them.
-    const uidBase = `${item.förderstelle}|${item.förderformat}`
+    // A stable UID per Förderstelle and date: its name, not its position in
+    // the list, so adding a Förderstelle doesn't shuffle them.
+    const uidBase = row.förderstelle
       .normalize("NFKD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^A-Za-z0-9]+/g, "-")
@@ -409,14 +406,14 @@ async function fristEvents(db, workspaces, isAll) {
       .toLowerCase();
     out.push(
       "BEGIN:VEVENT",
-      `UID:${uidBase}-${icsDate(date)}@protokolle-fristen`,
-      `DTSTAMP:${stamp(`${item.verifiedAt || today}T00:00:00Z`)}`,
-      `DTSTART;VALUE=DATE:${icsDate(date)}`,
-      `DTEND;VALUE=DATE:${icsDate(nextDay(date))}`,
-      `SUMMARY:${escapeText(`Eingabefrist ${item.förderstelle}: ${item.förderformat}`)}`,
+      `UID:${uidBase}-${icsDate(row.date)}@protokolle-fristen`,
+      `DTSTAMP:${stamp(`${row.verifiedAt || today}T00:00:00Z`)}`,
+      `DTSTART;VALUE=DATE:${icsDate(row.date)}`,
+      `DTEND;VALUE=DATE:${icsDate(nextDay(row.date))}`,
+      `SUMMARY:${escapeText(`Eingabefrist ${row.förderstelle}`)}`,
       `DESCRIPTION:${escapeText(description)}`,
     );
-    if (item.source_url) out.push(`URL:${item.source_url}`);
+    if (row.source_url) out.push(`URL:${row.source_url}`);
     out.push("TRANSP:TRANSPARENT", "END:VEVENT");
   }
   return out;

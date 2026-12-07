@@ -963,3 +963,41 @@
     -apple-system,
     sans-serif;
 }
+
+/* "Neues Projekt" popup (Finanzen › Projektbuchhaltung and Timeline › +
+   Projekt): one line, every field and button in one height — name, Art,
+   Start, Ende, OK, Abbrechen (the select and date fields otherwise bring
+   the big global input padding). The checkbox keeps its own size. */
+.main-content .project-new-popup input:not([type="checkbox"]),
+.main-content .project-new-popup select,
+.main-content .project-new-popup button {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.main-content .project-new-popup input:not([type="checkbox"]),
+.main-content .project-new-popup select {
+  width: auto;
+  padding-left: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-btn);
+}
+
+.main-content .project-new-popup input:not([type="checkbox"]) {
+  padding-right: var(--space-3);
+}
+
+/* Room for the chevron. */
+.main-content .project-new-popup select {
+  padding-right: var(--space-7);
+  background-position: right var(--space-3) center;
+}
+
+/* Dates: as wide as "dd.mm.yyyy". */
+.main-content .project-new-popup input.date-input {
+  width: 8.5rem;
+}

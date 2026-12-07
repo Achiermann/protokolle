@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
-import { getFoerderungen } from "@/data/foerderstellen";
+import { getEingabefristen } from "@/data/foerderstellen";
 import { filterByTerritories, fittingProjects } from "@/lib/foerderung";
 
 // Dashboard (app switcher › d): one round trip across every workspace the
@@ -45,27 +45,28 @@ function upcomingDeadlines({ workspaces, settings, projects, today, until }) {
   const territoriesByWs = new Map(
     settings.map((s) => [s.workspace_id, s.territories || []]),
   );
-  const programs = getFoerderungen(today);
+  const fristen = getEingabefristen(today).filter(
+    (row) => row.date && row.date <= until,
+  );
   const rows = [];
   for (const ws of workspaces) {
     const own = projects.filter((p) => p.workspace_id === ws.id);
     if (own.length === 0) continue;
-    const items = filterByTerritories(programs, territoriesByWs.get(ws.id));
-    for (const item of items) {
-      for (const date of item.eingabefristen || []) {
-        if (date > until) continue;
-        const fits = fittingProjects(item, date, own, today);
-        if (fits.length === 0) continue;
-        rows.push({
-          kind: "eingabefrist",
-          id: `${item.id}:${date}`,
-          title: `Eingabefrist ${item.förderstelle}: ${item.förderformat} (für ${fits
-            .map((p) => p.name)
-            .join(", ")})`,
-          date,
-          workspace_id: ws.id,
-        });
-      }
+    for (const row of filterByTerritories(
+      fristen,
+      territoriesByWs.get(ws.id),
+    )) {
+      const fits = fittingProjects(row, own, today);
+      if (fits.length === 0) continue;
+      rows.push({
+        kind: "eingabefrist",
+        id: row.id,
+        title: `Eingabefrist ${row.förderstelle} (für ${fits
+          .map((p) => p.name)
+          .join(", ")})`,
+        date: row.date,
+        workspace_id: ws.id,
+      });
     }
   }
   return rows;

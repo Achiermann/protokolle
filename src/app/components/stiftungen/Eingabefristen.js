@@ -2,7 +2,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
-  getFoerderungen,
+  getEingabefristen,
   getOldestVerifiedAt,
 } from "../../../data/foerderstellen";
 import { useFinanceStore } from "../../stores/useFinanceStore";
@@ -28,29 +28,22 @@ const MONTHS_DE = [
   "Dezember",
 ];
 
-function buildGrouped(items) {
+// Rows (getEingabefristen) → years › months of dated rows, plus the open
+// ones ("laufend").
+function buildGrouped(rows) {
   const byYear = new Map();
   const open = [];
 
-  for (const item of items) {
-    if (item.eingabefristen === null) {
-      open.push(item);
+  for (const row of rows) {
+    if (!row.date) {
+      open.push(row);
       continue;
     }
-
-    const dates = Array.isArray(item.eingabefristen) ? item.eingabefristen : [];
-
-    // Fixed deadlines that have all passed: omit until the next dates are published,
-    // instead of wrongly suggesting «Ganzjährig offen».
-    if (dates.length === 0) continue;
-
-    for (const d of dates) {
-      const [y, m] = d.split("-");
-      if (!byYear.has(y)) byYear.set(y, new Map());
-      const months = byYear.get(y);
-      if (!months.has(m)) months.set(m, []);
-      months.get(m).push({ ...item, einsendeschluss: d });
-    }
+    const [y, m] = row.date.split("-");
+    if (!byYear.has(y)) byYear.set(y, new Map());
+    const months = byYear.get(y);
+    if (!months.has(m)) months.set(m, []);
+    months.get(m).push(row);
   }
 
   const years = Array.from(byYear.entries())
@@ -59,11 +52,15 @@ function buildGrouped(items) {
       year,
       months: Array.from(months.entries())
         .sort(([a], [b]) => a.localeCompare(b))
-        .map(([month, monthItems]) => ({
+        .map(([month, monthRows]) => ({
           month,
-          items: monthItems
+          items: monthRows
             .slice()
-            .sort((a, b) => a.einsendeschluss.localeCompare(b.einsendeschluss)),
+            .sort(
+              (a, b) =>
+                a.date.localeCompare(b.date) ||
+                a.förderstelle.localeCompare(b.förderstelle),
+            ),
         })),
     }));
   return { years, open };
@@ -71,16 +68,17 @@ function buildGrouped(items) {
 
 // Same table as Förderbereiche (Booking › Venues look), black and white:
 // Jahr and Monat are plain group rows instead of coloured pills. Only the
-// workspace's Territorien Schweiz (plus the nationwide Förderstellen);
-// "Eignet sich für" lists the workspace's projects a deadline fits
-// (lib/foerderung: by Art, and starting after the deadline).
+// workspace's Territorien Schweiz (plus the nationwide Förderstellen), one
+// row per Förderstelle and date; "Eignet sich für" lists the workspace's
+// projects a deadline fits (lib/foerderung: by Art, and starting after the
+// deadline or, for open ones, after their lead time).
 export default function Eingabefristen() {
   // *** VARIABLES ***
   const today = new Date().toISOString().slice(0, 10);
   const territories = useFinanceStore((state) => state.territories);
   const timelineProjects = useProjectsStore((state) => state.projects);
   const bookingProjects = useBookingStore((state) => state.projects);
-  const items = filterByTerritories(getFoerderungen(today), territories);
+  const items = filterByTerritories(getEingabefristen(today), territories);
   // Timeline and Booking projects alike, with their Art and Zeitraum.
   const projects = useMemo(
     () => [
@@ -114,28 +112,18 @@ export default function Eingabefristen() {
   }, []);
 
   const formatDate = (iso) => {
-    if (!iso) return "Ganzjährig offen";
     const [y, m, d] = iso.split("-");
     return `${d}.${m}.${y}`;
   };
 
   const renderRow = (row) => {
-    const fits = fittingProjects(
-      row,
-      row.einsendeschluss ?? null,
-      projects,
-      today,
-    );
+    const fits = fittingProjects(row, projects, today);
     return (
-      <tr
-        key={`${row.id}-${row.einsendeschluss ?? "open"}`}
-        className="entry-list-table-row"
-      >
+      <tr key={row.id} className="entry-list-table-row">
         <td className="eingabefristen-frist">
-          {formatDate(row.einsendeschluss)}
+          {row.date ? formatDate(row.date) : row.eingabe || "laufend"}
         </td>
         <td className="booking-venue-name">{row.förderstelle || "—"}</td>
-        <td>{row.förderformat || "—"}</td>
         <td className="eingabefristen-fits">
           {fits.length > 0 ? (
             fits.map((p) => <span key={p.key}>{p.name}</span>)
@@ -152,7 +140,7 @@ export default function Eingabefristen() {
       key={key}
       className={`eingabefristen-group eingabefristen-group-${level}`}
     >
-      <td colSpan={4}>{label}</td>
+      <td colSpan={3}>{label}</td>
     </tr>
   );
 
@@ -184,7 +172,6 @@ export default function Eingabefristen() {
               <tr>
                 <th>Eingabefrist</th>
                 <th>Förderstelle</th>
-                <th>Förderformat</th>
                 <th>Eignet sich für</th>
               </tr>
             </thead>
@@ -206,7 +193,7 @@ export default function Eingabefristen() {
               ))}
               {grouped.open.length > 0 && (
                 <Fragment>
-                  {groupRow("open", "Ganzjährig offen", "year")}
+                  {groupRow("open", "Laufend", "year")}
                   {grouped.open.map(renderRow)}
                 </Fragment>
               )}
