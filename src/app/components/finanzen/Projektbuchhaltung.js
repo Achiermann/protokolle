@@ -29,6 +29,7 @@ const MODES = [
   { key: "all", label: "Projektbuchhaltung" },
   { key: "in", label: "Einnahmen" },
   { key: "out", label: "Ausgaben" },
+  { key: "open", label: "Offen" },
 ];
 
 // Where a project comes from: Booking and Timeline projects show up here by
@@ -94,14 +95,31 @@ const compareEntries = (a, b) =>
   }) ||
   a.created_at.localeCompare(b.created_at);
 
+// Soll / Ist: everything booked vs. what was effectively paid ("Bezahlt
+// am" set). Open = booked but not yet paid (offene Posten).
 const totalsOf = (entries) => {
   let income = 0;
   let expense = 0;
+  let paidIncome = 0;
+  let paidExpense = 0;
   for (const e of entries) {
-    if (e.direction === "in") income += Number(e.amount);
-    else expense += Number(e.amount);
+    const amount = Number(e.amount);
+    if (e.direction === "in") {
+      income += amount;
+      if (e.paid_on) paidIncome += amount;
+    } else {
+      expense += amount;
+      if (e.paid_on) paidExpense += amount;
+    }
   }
-  return { income, expense, result: income - expense };
+  return {
+    income,
+    expense,
+    result: income - expense,
+    paidResult: paidIncome - paidExpense,
+    openIncome: income - paidIncome,
+    openExpense: expense - paidExpense,
+  };
 };
 
 const uniqueSorted = (values) =>
@@ -255,6 +273,7 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
       projects.map((p) => {
         const own = entries.filter((e) => e.project_id === p.id);
         const totals = totalsOf(own);
+        const opening = Number(p.opening_balance);
         const last = own.reduce(
           (max, e) => (e.entry_date > max ? e.entry_date : max),
           "",
@@ -264,7 +283,8 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
           count: own.length,
           last,
           ...totals,
-          balance: Number(p.opening_balance) + totals.result,
+          effective: opening + totals.paidResult,
+          expected: opening + totals.result,
         };
       }),
     [projects, entries],
@@ -276,7 +296,11 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
       (sum, p) => sum + Number(p.opening_balance),
       0,
     );
-    return { ...totals, balance: opening + totals.result };
+    return {
+      ...totals,
+      effective: opening + totals.paidResult,
+      expected: opening + totals.result,
+    };
   }, [projects, entries]);
 
   const categories = useMemo(() => {
@@ -319,6 +343,12 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
     );
   }
 
+  const money = (n, cls = "") => (
+    <td className={`ledger-num ${cls} ${n < 0 ? "ledger-negative" : ""}`}>
+      {formatMoney(n)}
+    </td>
+  );
+
   return (
     <>
       <div
@@ -335,7 +365,14 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
               <th className="ledger-num">Einnahmen</th>
               <th className="ledger-num">Ausgaben</th>
               <th className="ledger-num">Ergebnis</th>
-              <th className="ledger-num">Kontostand</th>
+              <th className="ledger-num">Kontostand effektiv</th>
+              <th
+                className="ledger-num"
+                title="Offene Einnahmen − offene Ausgaben"
+              >
+                Offen
+              </th>
+              <th className="ledger-num">Kontostand erwartet</th>
               <th aria-hidden="true" />
             </tr>
           </thead>
@@ -354,12 +391,12 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
                 <td className="ledger-date">
                   {r.last ? formatDate(r.last) : "—"}
                 </td>
-                <td className="ledger-num">{formatMoney(r.income)}</td>
-                <td className="ledger-num">{formatMoney(r.expense)}</td>
-                <td className="ledger-num">{formatMoney(r.result)}</td>
-                <td className="ledger-num ledger-strong">
-                  {formatMoney(r.balance)}
-                </td>
+                {money(r.income)}
+                {money(r.expense)}
+                {money(r.result)}
+                {money(r.effective, "ledger-strong")}
+                {money(r.openIncome - r.openExpense, "booking-muted")}
+                {money(r.expected)}
                 <td />
               </tr>
             ))}
@@ -367,10 +404,12 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
           <tfoot>
             <tr className="ledger-foot-total">
               <td colSpan={4}>Total alle Projekte</td>
-              <td className="ledger-num">{formatMoney(grand.income)}</td>
-              <td className="ledger-num">{formatMoney(grand.expense)}</td>
-              <td className="ledger-num">{formatMoney(grand.result)}</td>
-              <td className="ledger-num">CHF {formatMoney(grand.balance)}</td>
+              {money(grand.income)}
+              {money(grand.expense)}
+              {money(grand.result)}
+              {money(grand.effective)}
+              {money(grand.openIncome - grand.openExpense)}
+              {money(grand.expected)}
               <td />
             </tr>
           </tfoot>
@@ -414,27 +453,38 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
   );
 }
 
-// Übersicht › Einnahmen / Ausgaben: every Buchung of that side across all
-// projects, newest first; a click opens its project.
+// Übersicht › Einnahmen / Ausgaben / Offen: every Buchung of that side (or
+// every one not yet paid) across all projects, newest first; a click opens
+// its project.
 function SideList({ projects, entries, side, onOpenProject, headTop }) {
   const projectById = useMemo(
     () => new Map(projects.map((p) => [p.id, p])),
     [projects],
   );
+  const isOpen = side === "open";
   const rows = useMemo(
     () =>
       entries
-        .filter((e) => e.direction === side && projectById.has(e.project_id))
+        .filter(
+          (e) =>
+            projectById.has(e.project_id) &&
+            (isOpen ? !e.paid_on : e.direction === side),
+        )
         .sort((a, b) => compareEntries(b, a)),
-    [entries, side, projectById],
+    [entries, side, isOpen, projectById],
   );
-  const total = rows.reduce((sum, e) => sum + Number(e.amount), 0);
-  const label = side === "in" ? "Einnahmen" : "Ausgaben";
+  const totals = totalsOf(rows);
+  const label =
+    side === "in"
+      ? "Einnahmen"
+      : side === "out"
+        ? "Ausgaben"
+        : "offenen Posten";
 
   if (rows.length === 0) {
     return (
       <div className="entry-list-empty">
-        <p>Noch keine {label}.</p>
+        <p>Keine {label}.</p>
       </div>
     );
   }
@@ -449,12 +499,27 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
           <tr>
             <th>Datum</th>
             <th>Projekt</th>
-            <th>Beleg</th>
             <th>Buchungstext</th>
-            <th>{side === "in" ? "Zahler" : "Empfänger"}</th>
+            <th>
+              {side === "in"
+                ? "Zahler"
+                : side === "out"
+                  ? "Empfänger"
+                  : "Zahler / Empfänger"}
+            </th>
             <th>Kategorie</th>
-            <th className="ledger-num">Betrag</th>
-            <th>Bezahlt am</th>
+            {isOpen ? (
+              <>
+                <th className="ledger-num">Einnahme</th>
+                <th className="ledger-num">Ausgabe</th>
+              </>
+            ) : (
+              <>
+                <th className="ledger-num">Betrag</th>
+                <th>Bezahlt am</th>
+              </>
+            )}
+            <th>Beleg</th>
             <th aria-hidden="true" />
           </tr>
         </thead>
@@ -462,31 +527,78 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
           {rows.map((e) => (
             <tr
               key={e.id}
-              className="entry-list-table-row ledger-row-link"
+              className={`entry-list-table-row ledger-row-link ${e.paid_on ? "" : "ledger-open-row"}`}
               onClick={() => onOpenProject(e.project_id)}
             >
               <td className="ledger-date">{formatDate(e.entry_date)}</td>
               <td className="booking-venue-name">
                 {projectById.get(e.project_id).name}
               </td>
-              <td>{e.receipt_no || "—"}</td>
               <td>{e.description || "—"}</td>
               <td>{e.counterparty || "—"}</td>
               <td>{e.category || "—"}</td>
-              <td className="ledger-num">{formatMoney(e.amount)}</td>
-              <td className={e.paid_on ? "ledger-date" : "booking-muted"}>
-                {e.paid_on ? formatDate(e.paid_on) : "offen"}
-              </td>
+              {isOpen ? (
+                <>
+                  <td className="ledger-num">
+                    {e.direction === "in" ? formatMoney(e.amount) : ""}
+                  </td>
+                  <td className="ledger-num">
+                    {e.direction === "out" ? formatMoney(e.amount) : ""}
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td className="ledger-num">{formatMoney(e.amount)}</td>
+                  <td className={e.paid_on ? "ledger-date" : "booking-muted"}>
+                    {e.paid_on ? formatDate(e.paid_on) : "offen"}
+                  </td>
+                </>
+              )}
+              <td>{e.receipt_no || "—"}</td>
               <td />
             </tr>
           ))}
         </tbody>
         <tfoot>
-          <tr className="ledger-foot-total">
-            <td colSpan={6}>Total {label} alle Projekte</td>
-            <td className="ledger-num">CHF {formatMoney(total)}</td>
-            <td colSpan={2} />
-          </tr>
+          {isOpen ? (
+            <>
+              <tr className="ledger-foot-total">
+                <td colSpan={5}>Total offen alle Projekte</td>
+                <td className="ledger-num">{formatMoney(totals.income)}</td>
+                <td className="ledger-num">{formatMoney(totals.expense)}</td>
+                <td colSpan={2} />
+              </tr>
+              <tr className="ledger-foot ledger-foot-balance">
+                <td colSpan={6}>Saldo offene Posten</td>
+                <td
+                  className={`ledger-num ${totals.result < 0 ? "ledger-negative" : ""}`}
+                >
+                  CHF {formatMoney(totals.result)}
+                </td>
+                <td colSpan={2} />
+              </tr>
+            </>
+          ) : (
+            <>
+              <tr className="ledger-foot-total">
+                <td colSpan={5}>Total {label} alle Projekte</td>
+                <td className="ledger-num">
+                  CHF{" "}
+                  {formatMoney(side === "in" ? totals.income : totals.expense)}
+                </td>
+                <td colSpan={3} />
+              </tr>
+              <tr className="ledger-foot">
+                <td colSpan={5}>davon offen</td>
+                <td className="ledger-num">
+                  {formatMoney(
+                    side === "in" ? totals.openIncome : totals.openExpense,
+                  )}
+                </td>
+                <td colSpan={3} />
+              </tr>
+            </>
+          )}
         </tfoot>
       </table>
     </div>
@@ -662,11 +774,16 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const source = sourceLabel(project);
   const opening = Number(project.opening_balance);
   const totals = totalsOf(own);
-  const balance = opening + totals.result;
+  // Ist: only what was effectively paid. Soll: everything booked.
+  const effective = opening + totals.paidResult;
+  const expected = opening + totals.result;
   const listId = `ledger-${project.id}`;
   const showIn = mode !== "out";
   const showOut = mode !== "in";
   const isAll = mode === "all";
+  const isSide = mode === "in" || mode === "out";
+  const visible = (entry) =>
+    isAll || (mode === "open" ? !entry.paid_on : entry.direction === mode);
 
   // Suggestions come from every project of the workspace.
   const suggestions = useMemo(
@@ -680,12 +797,15 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
     [entries],
   );
 
-  // Running Saldo after each Buchung.
+  // Both running Saldi after each Buchung: effektiv moves only with paid
+  // Buchungen, erwartet with every one.
   const runningRows = useMemo(() => {
-    let saldo = opening;
+    let paid = opening;
+    let all = opening;
     return own.map((entry) => {
-      saldo += signed(entry);
-      return { entry, saldo };
+      all += signed(entry);
+      if (entry.paid_on) paid += signed(entry);
+      return { entry, effective: paid, expected: all };
     });
   }, [own, opening]);
 
@@ -798,7 +918,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
     }
     if (draft.note) fields.note = draft.note;
     // Einnahmen / Ausgaben tab: a row without amount still lands there.
-    if (!isAll && !fields.direction) fields.direction = mode;
+    if (isSide && !fields.direction) fields.direction = mode;
 
     // Cleared first, so typing on in the empty row starts the next Buchung.
     resetDraft();
@@ -830,6 +950,23 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
 
   // Trash at the row end: deletes right away, no question asked.
   const handleDeleteEntry = (id) => save(() => deleteEntry(id));
+
+  // Foot cells: an amount, or a row whose value sits under Saldo effektiv
+  // (eff) or Saldo erwartet (exp).
+  const footMoney = (n, chf = false) => (
+    <td className={`ledger-num ${n < 0 ? "ledger-negative" : ""}`}>
+      {chf ? "CHF " : ""}
+      {formatMoney(n)}
+    </td>
+  );
+  const footRow = (label, { eff, exp }, cls = "", chf = false) => (
+    <tr className={`ledger-foot ${cls}`}>
+      <td colSpan={7}>{label}</td>
+      {eff === undefined ? <td /> : footMoney(eff, chf)}
+      {exp === undefined ? <td /> : footMoney(exp, chf)}
+      <td colSpan={3} />
+    </tr>
+  );
 
   // Text cell of a Buchung.
   const textCell = (entry, row, key, label) => (
@@ -918,6 +1055,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             {showOut && <col className="ledger-col-amount" />}
             <col className="ledger-col-date" />
             {isAll && <col className="ledger-col-amount" />}
+            {isAll && <col className="ledger-col-amount" />}
             <col className="ledger-col-receipt" />
             <col className="ledger-col-note" />
             <col className="ledger-col-delete" />
@@ -933,7 +1071,19 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               <th title="Wann das Geld effektiv erhalten / ausbezahlt wurde; leer = noch offen">
                 Bezahlt am
               </th>
-              {isAll && <th className="ledger-num">Saldo</th>}
+              {isAll && (
+                <th className="ledger-num" title="Nur bezahlte Buchungen (Ist)">
+                  Saldo effektiv
+                </th>
+              )}
+              {isAll && (
+                <th
+                  className="ledger-num"
+                  title="Alle Buchungen, auch offene (Soll)"
+                >
+                  Saldo erwartet
+                </th>
+              )}
               <th>Beleg</th>
               <th>Notiz</th>
               <th aria-hidden="true" />
@@ -957,20 +1107,26 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                     onCommit={saveOpening}
                   />
                 </td>
+                <td className="ledger-static ledger-num ledger-saldo">
+                  {formatMoney(opening)}
+                </td>
                 <td colSpan={3} className="ledger-static" />
               </tr>
             )}
 
             {runningRows
-              .filter(({ entry }) => isAll || entry.direction === mode)
-              .map(({ entry, saldo }, row) => {
+              .filter(({ entry }) => visible(entry))
+              .map(({ entry, effective: eff, expected: exp }, row) => {
                 const amount = Number(entry.amount);
                 const inValue =
                   entry.direction === "in" && amount ? amount.toFixed(2) : "";
                 const outValue =
                   entry.direction === "out" && amount ? amount.toFixed(2) : "";
                 return (
-                  <tr key={entry.id}>
+                  <tr
+                    key={entry.id}
+                    className={entry.paid_on ? "" : "ledger-open-row"}
+                  >
                     <td>
                       <Cell
                         row={row}
@@ -1030,9 +1186,16 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                     </td>
                     {isAll && (
                       <td
-                        className={`ledger-static ledger-num ledger-saldo ${saldo < 0 ? "ledger-negative" : ""}`}
+                        className={`ledger-static ledger-num ledger-saldo ${eff < 0 ? "ledger-negative" : ""}`}
                       >
-                        {formatMoney(saldo)}
+                        {formatMoney(eff)}
+                      </td>
+                    )}
+                    {isAll && (
+                      <td
+                        className={`ledger-static ledger-num ledger-saldo ${exp < 0 ? "ledger-negative" : ""}`}
+                      >
+                        {formatMoney(exp)}
                       </td>
                     )}
                     <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
@@ -1073,6 +1236,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                 {newCell("paid_on", "Bezahlt am", { placeholder: "offen" })}
               </td>
               {isAll && <td className="ledger-static" />}
+              {isAll && <td className="ledger-static" />}
               <td>
                 {newCell("receipt_no", "Beleg-Nr.", {
                   placeholder: nextReceiptNo(),
@@ -1083,44 +1247,84 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             </tr>
           </tbody>
           <tfoot>
-            {isAll ? (
+            {isAll && (
               <>
                 <tr className="ledger-foot-total">
                   <td colSpan={4}>Total</td>
-                  <td className="ledger-num">{formatMoney(totals.income)}</td>
-                  <td className="ledger-num">{formatMoney(totals.expense)}</td>
-                  <td colSpan={5} />
+                  {footMoney(totals.income)}
+                  {footMoney(totals.expense)}
+                  <td colSpan={6} />
+                </tr>
+                {footRow("Ergebnis (Einnahmen − Ausgaben)", {
+                  exp: totals.result,
+                })}
+                {footRow(
+                  "Kontostand effektiv (bezahlt)",
+                  { eff: effective },
+                  "ledger-foot-strong",
+                  true,
+                )}
+                {footRow(
+                  "+ offene Einnahmen",
+                  { exp: totals.openIncome },
+                  "ledger-foot-open",
+                )}
+                {footRow(
+                  "− offene Ausgaben",
+                  { exp: -totals.openExpense },
+                  "ledger-foot-open",
+                )}
+                {footRow(
+                  "= Kontostand erwartet",
+                  { exp: expected },
+                  "ledger-foot-balance",
+                  true,
+                )}
+              </>
+            )}
+            {isSide && (
+              <>
+                <tr className="ledger-foot-total">
+                  <td colSpan={4}>
+                    Total {mode === "in" ? "Einnahmen" : "Ausgaben"}
+                  </td>
+                  {footMoney(mode === "in" ? totals.income : totals.expense)}
+                  <td colSpan={4} />
                 </tr>
                 <tr className="ledger-foot">
-                  <td colSpan={7}>Ergebnis (Einnahmen − Ausgaben)</td>
-                  <td
-                    className={`ledger-num ${totals.result < 0 ? "ledger-negative" : ""}`}
-                  >
-                    {formatMoney(totals.result)}
-                  </td>
-                  <td colSpan={3} />
+                  <td colSpan={4}>davon bezahlt</td>
+                  {footMoney(
+                    mode === "in"
+                      ? totals.income - totals.openIncome
+                      : totals.expense - totals.openExpense,
+                  )}
+                  <td colSpan={4} />
                 </tr>
-                <tr className="ledger-foot ledger-foot-balance">
-                  <td colSpan={7}>Kontostand</td>
-                  <td
-                    className={`ledger-num ${balance < 0 ? "ledger-negative" : ""}`}
-                  >
-                    CHF {formatMoney(balance)}
-                  </td>
-                  <td colSpan={3} />
+                <tr className="ledger-foot ledger-foot-open">
+                  <td colSpan={4}>davon offen</td>
+                  {footMoney(
+                    mode === "in" ? totals.openIncome : totals.openExpense,
+                  )}
+                  <td colSpan={4} />
                 </tr>
               </>
-            ) : (
-              <tr className="ledger-foot-total ledger-foot-balance">
-                <td colSpan={4}>
-                  Total {mode === "in" ? "Einnahmen" : "Ausgaben"}
-                </td>
-                <td className="ledger-num">
-                  CHF{" "}
-                  {formatMoney(mode === "in" ? totals.income : totals.expense)}
-                </td>
-                <td colSpan={4} />
-              </tr>
+            )}
+            {mode === "open" && (
+              <>
+                <tr className="ledger-foot-total">
+                  <td colSpan={4}>Total offen</td>
+                  {footMoney(totals.openIncome)}
+                  {footMoney(totals.openExpense)}
+                  <td colSpan={4} />
+                </tr>
+                <tr className="ledger-foot ledger-foot-balance">
+                  <td colSpan={4}>Saldo offene Posten</td>
+                  <td colSpan={2} className="ledger-num">
+                    CHF {formatMoney(totals.openIncome - totals.openExpense)}
+                  </td>
+                  <td colSpan={4} />
+                </tr>
+              </>
             )}
           </tfoot>
         </table>

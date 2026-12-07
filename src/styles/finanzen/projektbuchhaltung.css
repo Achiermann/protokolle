@@ -253,3 +253,27 @@
   font-size: 0.9375rem;
   border-top: 1px solid var(--color-line);
 }
+
+/* Offene Posten (no "Bezahlt am" yet): greyed and italic, so what is still
+   to come stands apart from what was effectively paid. */
+.main-content .ledger-sheet .ledger-open-row input.ledger-cell,
+.ledger-sheet .ledger-open-row td.ledger-static,
+.ledger-table .ledger-open-row td {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+/* "offen" placeholder of Bezahlt am stays upright. */
+.main-content .ledger-sheet .ledger-open-row input.ledger-cell::placeholder {
+  font-style: normal;
+}
+
+.entry-list-table.ledger-sheet .ledger-foot-strong td {
+  font-weight: 600;
+  border-top: 1px solid var(--color-border);
+}
+
+.entry-list-table.ledger-sheet .ledger-foot-open td,
+.entry-list-table.ledger-table .ledger-foot-open td {
+  color: var(--color-muted);
+}
