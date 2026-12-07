@@ -1596,9 +1596,9 @@ export default function Timeline({
               className="secondary timeline-project-delete"
               onClick={() => setConfirmProjectDelete(true)}
               title="Projekt löschen"
+              aria-label="Projekt löschen"
             >
               <Trash size={14} />
-              Löschen
             </button>
           </div>
         </form>

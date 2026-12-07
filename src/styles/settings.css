@@ -85,9 +85,10 @@
   font-weight: 500;
 }
 
+/* Four cantons per row, then the next row; the same gap across and down. */
 .settings-territory-options {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(4, max-content);
   gap: var(--space-3);
   overflow-x: auto;
 }
@@ -103,11 +104,12 @@
   text-align: center;
 }
 
-/* Picked: grey instead of the usual black fill. */
+/* Picked: pastel yellow (the marker yellow, dark-mode aware) instead of
+   the usual black fill. */
 .settings-territory-options .member-toggle-selected,
 .settings-territory-options .member-toggle-selected:hover {
-  background-color: var(--btn-bg-hover);
-  border-color: var(--btn-bg-hover);
+  background-color: var(--marker-yellow);
+  border-color: var(--marker-yellow);
   color: var(--color-text);
 }
 
