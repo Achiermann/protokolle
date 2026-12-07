@@ -2,6 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
+  ArrowUpRight,
   ChevronDown,
   ChevronUp,
   ClipboardList,
@@ -198,31 +199,78 @@ const getTopicColorClass = (topic) => {
   return `entry-list-item-topic-c${Math.abs(hash) % 10}`;
 };
 
-export default function Timeline({ onOpenEntry }) {
+// `crossWorkspace`: the Dashboard's Timeline — every workspace at once, fed
+// with `data` from /api/dashboard/timeline instead of the workspace stores.
+// Each title ends in "(Workspace)"; nothing is created or edited here, a
+// click opens the spot in its workspace (`onOpenTarget(target, workspaceId)`,
+// targets as in lib/jump).
+export default function Timeline({
+  onOpenEntry,
+  crossWorkspace = false,
+  data = null,
+  onOpenTarget,
+}) {
   // *** VARIABLES ***
-  const todos = useTodosStore((state) => state.todos);
+  const storeTodos = useTodosStore((state) => state.todos);
   const todosLoading = useTodosStore((state) => state.loading);
   const ensureTodos = useTodosStore((state) => state.ensureTodos);
-  const events = useEventsStore((state) => state.events);
+  const storeEvents = useEventsStore((state) => state.events);
   const eventsLoading = useEventsStore((state) => state.loading);
   const ensureEvents = useEventsStore((state) => state.ensureEvents);
   const addEvent = useEventsStore((state) => state.addEvent);
   const updateEvent = useEventsStore((state) => state.updateEvent);
   const deleteEvent = useEventsStore((state) => state.deleteEvent);
-  const entries = useEntriesStore((state) => state.entries);
+  const storeEntries = useEntriesStore((state) => state.entries);
   const entriesLoading = useEntriesStore((state) => state.loading);
   const ensureEntries = useEntriesStore((state) => state.ensureEntries);
-  const projects = useProjectsStore((state) => state.projects);
+  const storeProjects = useProjectsStore((state) => state.projects);
   const projectsLoading = useProjectsStore((state) => state.loading);
   const ensureProjects = useProjectsStore((state) => state.ensureProjects);
   const addProject = useProjectsStore((state) => state.addProject);
   const updateProject = useProjectsStore((state) => state.updateProject);
   const deleteProject = useProjectsStore((state) => state.deleteProject);
   // Booking projects with a Zeitraum are drawn as project bars too.
-  const bookingProjects = useBookingStore((state) => state.projects);
+  const storeBookingProjects = useBookingStore((state) => state.projects);
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
   const createBookingProject = useBookingStore((state) => state.createProject);
   const updateBookingProject = useBookingStore((state) => state.updateProject);
+
+  // Dashboard: the same lists across all workspaces, each title tagged with
+  // its workspace, e.g. "Tour-Budget (Band)".
+  const crossData = useMemo(() => {
+    if (!crossWorkspace) return null;
+    const wsName = new Map((data?.workspaces || []).map((w) => [w.id, w.name]));
+    const tag = (text, row) => {
+      const name = wsName.get(row.workspace_id);
+      return name ? `${text || ""} (${name})` : text;
+    };
+    return {
+      todos: (data?.todos || []).map((t) => ({ ...t, title: tag(t.title, t) })),
+      events: (data?.events || []).map((e) => ({
+        ...e,
+        title: tag(e.title, e),
+      })),
+      entries: (data?.entries || []).map((e) => ({
+        ...e,
+        item_title: tag(e.item_title, e),
+      })),
+      projects: (data?.projects || []).map((p) => ({
+        ...p,
+        name: tag(p.name, p),
+      })),
+      bookingProjects: (data?.bookingProjects || []).map((p) => ({
+        ...p,
+        name: tag(p.name, p),
+      })),
+    };
+  }, [crossWorkspace, data]);
+  const todos = crossData ? crossData.todos : storeTodos;
+  const events = crossData ? crossData.events : storeEvents;
+  const entries = crossData ? crossData.entries : storeEntries;
+  const projects = crossData ? crossData.projects : storeProjects;
+  const bookingProjects = crossData
+    ? crossData.bookingProjects
+    : storeBookingProjects;
 
   const [scopeMonths, setScopeMonths] = useState(DEFAULT_SCOPE);
   // Which item types are shown, on the strip and in the overview alike.
@@ -260,6 +308,7 @@ export default function Timeline({ onOpenEntry }) {
 
   // *** FUNCTIONS/HANDLERS ***
   useEffect(() => {
+    if (crossWorkspace) return;
     ensureTodos();
     ensureEvents();
     ensureEntries();
@@ -596,7 +645,53 @@ export default function Timeline({ onOpenEntry }) {
   // workspace-only Ziele open the edit popover (linked ones are owned by
   // their /ziel marker in the notes). Reached by clicking an item's label on
   // the strip, or the action button at the end of an overview row.
+  // Dashboard: open the spot in the item's own workspace — its traktandum
+  // (Alle Traktanden once it has notes, else Offene Traktanden), the ToDo
+  // list for a free todo, the workspace's Timeline for a free Ziel.
+  const openInWorkspace = (item) => {
+    const row =
+      item.type === "entry"
+        ? item.entry
+        : item.type === "todo"
+          ? item.todo
+          : item.event;
+    const entryView = (hasContent) => (hasContent ? "list" : "unbearbeitet");
+    let target;
+    if (item.type === "entry") {
+      target = {
+        kind: "view",
+        view: entryView(Boolean(item.entry.content)),
+        entryId: item.entry.id,
+      };
+    } else if (item.type === "todo") {
+      const entryId = todoEntryId(item);
+      const linked = item.todos.find((todo) => todo.entry_id);
+      target = entryId
+        ? {
+            kind: "view",
+            view: entryView(linked.entry_has_content),
+            entryId,
+          }
+        : { kind: "view", view: "todo" };
+    } else if (item.event.entry_id) {
+      // A Ziel from a /ziel marker: its traktandum has notes.
+      const entry = entriesById.get(item.event.entry_id);
+      target = {
+        kind: "view",
+        view: entry ? entryView(Boolean(entry.content)) : "list",
+        entryId: item.event.entry_id,
+      };
+    } else {
+      target = { kind: "view", view: "timeline" };
+    }
+    onOpenTarget?.(target, row.workspace_id);
+  };
+
   const handleItemClick = (item) => {
+    if (crossWorkspace) {
+      openInWorkspace(item);
+      return;
+    }
     if (item.type === "entry") {
       onOpenEntry(item.entry);
       return;
@@ -699,6 +794,13 @@ export default function Timeline({ onOpenEntry }) {
   // Same placement as the Ziel popover: viewport coordinates under the
   // clicked bar, clamped to stay fully on screen.
   const handleProjectClick = (bar, e) => {
+    if (crossWorkspace) {
+      onOpenTarget?.(
+        { kind: "view", view: "timeline" },
+        bar.project.workspace_id,
+      );
+      return;
+    }
     setEditingZiel(null);
     const rect = e.currentTarget.getBoundingClientRect();
     // At the click for a mouse; keyboard events carry no pointer position, so
@@ -794,8 +896,9 @@ export default function Timeline({ onOpenEntry }) {
   const todoEntryId = (item) =>
     item.todos.find((todo) => todo.entry_id)?.entry_id || null;
 
-  const loading =
-    todosLoading || eventsLoading || entriesLoading || projectsLoading;
+  const loading = crossWorkspace
+    ? !data
+    : todosLoading || eventsLoading || entriesLoading || projectsLoading;
 
   // A row click highlights the item's line on the strip. Jumping to the
   // traktandum (or editing a free Ziel) lives on the action button, so the
@@ -820,9 +923,18 @@ export default function Timeline({ onOpenEntry }) {
         : item.type === "todo"
           ? todoEntryId(item) && entriesById.get(todoEntryId(item))
           : item.event.entry_id && entriesById.get(item.event.entry_id);
-    const canOpenEntry = Boolean(linkedEntry);
+    // Dashboard: only scheduled traktanden are loaded, so a link counts by
+    // its id; every row can be opened in its workspace.
+    const canOpenEntry = crossWorkspace
+      ? item.type === "entry" ||
+        (item.type === "todo"
+          ? Boolean(todoEntryId(item))
+          : Boolean(item.event.entry_id))
+      : Boolean(linkedEntry);
     // Free Ziele (no traktandum) are edited right on the timeline.
-    const canEditZiel = item.type === "ziel" && !item.event.entry_id;
+    const canEditZiel =
+      !crossWorkspace && item.type === "ziel" && !item.event.entry_id;
+    const canOpenWorkspace = crossWorkspace && !canOpenEntry;
     const topic =
       item.type === "entry"
         ? item.entry.topic
@@ -886,11 +998,17 @@ export default function Timeline({ onOpenEntry }) {
           className="timeline-table-td-actions"
           onClick={(e) => e.stopPropagation()}
         >
-          {(canOpenEntry || canEditZiel) && (
+          {(canOpenEntry || canEditZiel || canOpenWorkspace) && (
             <button
               type="button"
               className="secondary"
-              title={canOpenEntry ? "Zum Traktandum" : "Ziel bearbeiten"}
+              title={
+                canOpenEntry
+                  ? "Zum Traktandum"
+                  : canOpenWorkspace
+                    ? "Im Workspace öffnen"
+                    : "Ziel bearbeiten"
+              }
               onClick={() => {
                 setSelectedKey(item.key);
                 handleItemClick(item);
@@ -898,6 +1016,8 @@ export default function Timeline({ onOpenEntry }) {
             >
               {canOpenEntry ? (
                 <ClipboardList size={16} />
+              ) : canOpenWorkspace ? (
+                <ArrowUpRight size={16} />
               ) : (
                 <Pencil size={16} />
               )}
@@ -927,42 +1047,49 @@ export default function Timeline({ onOpenEntry }) {
   // return (JSX)
   return (
     <div className="timeline">
-      <div className="timeline-toolbar">
-        <h2 className="section-title">Timeline</h2>
-      </div>
+      {/* On the Dashboard the card title stands in for the heading. */}
+      {!crossWorkspace && (
+        <div className="timeline-toolbar">
+          <h2 className="section-title">Timeline</h2>
+        </div>
+      )}
 
       <div className="timeline-filter-row">
         <div className="timeline-controls">
           <button type="button" className="secondary" onClick={scrollToToday}>
             Heute
           </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setZielTitle("");
-              setZielDate("");
-              setShowProjectForm(false);
-              setShowZielForm((v) => !v);
-            }}
-          >
-            + Ziel
-          </button>
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setProjectName("");
-              setProjectStart("");
-              setProjectEnd("");
-              setProjectKind("sonstige");
-              setProjectExcludeLedger(false);
-              setShowZielForm(false);
-              setShowProjectForm((v) => !v);
-            }}
-          >
-            + Projekt
-          </button>
+          {!crossWorkspace && (
+            <>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setZielTitle("");
+                  setZielDate("");
+                  setShowProjectForm(false);
+                  setShowZielForm((v) => !v);
+                }}
+              >
+                + Ziel
+              </button>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  setProjectName("");
+                  setProjectStart("");
+                  setProjectEnd("");
+                  setProjectKind("sonstige");
+                  setProjectExcludeLedger(false);
+                  setShowZielForm(false);
+                  setShowProjectForm((v) => !v);
+                }}
+              >
+                + Projekt
+              </button>
+            </>
+          )}
           <div className="timeline-filter member-toggle-group">
             {TYPES.map((type) => (
               <button

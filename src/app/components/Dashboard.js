@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CalendarClock, Check, ListTodo } from "lucide-react";
+import { Bell, CalendarClock, Check, ChartGantt, ListTodo } from "lucide-react";
 import toast from "react-hot-toast";
 import { useTodosStore } from "../stores/useTodosStore";
 import { useAuthStore } from "../stores/useAuthStore";
 import { useDashboardStore } from "../stores/useDashboardStore";
 import DateInput from "./DateInput";
+import Timeline from "./Timeline";
 import "../../styles/dashboard.css";
 
 // App switcher › Dashboard: an overview across every workspace the user
@@ -15,6 +16,9 @@ import "../../styles/dashboard.css";
 //   Neue Mitteilungen   — unread changelog comments and Booking replies;
 //                         a click opens the spot (onOpenMessage, lib/jump)
 //   Aktuell             — todos, Ziele and Traktanden due in the next 7 days
+//   Timeline            — the Protokolle Timeline across every workspace
+//                         (/api/dashboard/timeline), each title ending in
+//                         "(Workspace)"; a click opens it in its workspace
 // Every row opens its spot: a ToDo → Meine ToDos, a Ziel → Timeline, a
 // Traktandum → its row (Alle / Offene Traktanden), in the row's workspace.
 
@@ -61,6 +65,7 @@ export default function Dashboard({ onOpenMessage }) {
   // the background.
   const data = useDashboardStore((state) => state.data);
   const setData = useDashboardStore((state) => state.setData);
+  const timeline = useDashboardStore((state) => state.timeline);
   const userId = useAuthStore((state) => state.user?.id);
   // { id, title } while a ToDo title is being edited.
   const [editing, setEditing] = useState(null);
@@ -76,6 +81,10 @@ export default function Dashboard({ onOpenMessage }) {
       .getState()
       .ensureDashboard(userId)
       .catch(() => toast.error("Dashboard konnte nicht geladen werden"));
+    useDashboardStore
+      .getState()
+      .ensureTimeline(userId)
+      .catch(() => toast.error("Timeline konnte nicht geladen werden"));
   }, [userId]);
 
   const handleTodoDone = async (todo) => {
@@ -473,6 +482,22 @@ export default function Dashboard({ onOpenMessage }) {
                 </tbody>
               </table>
             )}
+          </section>
+
+          {/* *** TIMELINE (alle Workspaces) *** */}
+          <section className="dashboard-card dashboard-card-timeline">
+            <h3 className="dashboard-card-title">
+              <ChartGantt size={18} className="dashboard-card-icon" />
+              Timeline
+              <span className="dashboard-card-hint">alle Workspaces</span>
+            </h3>
+            <div className="dashboard-timeline">
+              <Timeline
+                crossWorkspace
+                data={timeline}
+                onOpenTarget={onOpenMessage}
+              />
+            </div>
           </section>
         </div>
       )}

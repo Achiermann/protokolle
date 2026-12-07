@@ -399,3 +399,22 @@
     display: none;
   }
 }
+
+/* *** TIMELINE (alle Workspaces) *** */
+.dashboard {
+  --dashboard-timeline-bg: #f7f2fd;
+}
+
+:root[data-theme="dark"] .dashboard {
+  --dashboard-timeline-bg: #2b2633;
+}
+
+.dashboard-card-timeline {
+  --dashboard-accent: var(--dashboard-timeline-bg);
+}
+
+/* The Timeline brings its own controls, strip and Übersicht; inset it like
+   the card's other content. */
+.dashboard-timeline {
+  padding: var(--space-3) var(--space-4) 0;
+}
