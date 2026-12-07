@@ -4,7 +4,7 @@
   "description": "Booking: Projekte, Tourpläne und Venues",
   "id": "/booking",
   "start_url": "/booking",
-  "scope": "/booking",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#e4e3ff",
   "theme_color": "#e4e3ff",

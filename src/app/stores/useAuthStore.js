@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { BOOKING_PATH, isBookingPath, withNext } from "@/lib/returnTo";
 import { clearStoreCaches } from "@/lib/storeCache";
-import { clearSessionBackup } from "@/lib/sessionBackup";
+import { clearSessionBackup, saveSessionBackup } from "@/lib/sessionBackup";
 
 // Logging out of the Booking PWA should lead back into it after re-login.
 const loginUrl = () =>
@@ -84,6 +84,9 @@ export const useAuthStore = create((set) => ({
       const data = await response.json();
       throw new Error(data.error?.message || "Anmeldung fehlgeschlagen");
     }
+    // Back up the new session right away: a PWA closed within the first
+    // minute would otherwise lose it before the periodic copy runs.
+    saveSessionBackup();
     return true;
   },
 
@@ -110,6 +113,7 @@ export const useAuthStore = create((set) => ({
     if (!response.ok) {
       throw new Error(data.error?.message || "Code-Überprüfung fehlgeschlagen");
     }
+    saveSessionBackup();
     return data;
   },
 

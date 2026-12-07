@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import toast from "react-hot-toast";
 import { useAuthStore } from "../stores/useAuthStore";
 import { safeNext, withNext } from "@/lib/returnTo";
-import { restoreSession } from "@/lib/sessionBackup";
+import { restoreSession, saveSessionBackup } from "@/lib/sessionBackup";
 import "../../styles/login.css";
 
 export default function LoginForm() {
@@ -39,7 +39,11 @@ export default function LoginForm() {
       if (cancelled) return;
       // Full navigation so the proxy sees the new cookies and routes to
       // the workspace picker if no workspace is set.
-      if (ok) window.location.replace(next || "/");
+      if (ok) {
+        // The restore may have rotated the tokens: back up the new ones.
+        saveSessionBackup();
+        window.location.replace(next || "/");
+      }
       else setRestoring(false);
     });
     return () => {
