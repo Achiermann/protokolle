@@ -268,9 +268,52 @@
   cursor: pointer;
 }
 
-/* "Neues Projekt": the Timeline's project popup, between the two tab rows. */
+/* "Neues Projekt": the Timeline's project popup, under the tab row. The row
+   normally hangs into the toolbar's bottom padding (negative margin) so its
+   line sits on the edge; with the popup below it, it keeps its own space. */
+.booking-tabs:has(+ .ledger-new-project) {
+  margin-bottom: 0;
+}
+
 .ledger-new-project {
-  margin-bottom: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+/* Every field and button of the popup in one height: name, Art, Start,
+   Ende, OK, Abbrechen (the select and date fields otherwise bring the big
+   global input padding). */
+.main-content .ledger-new-project input,
+.main-content .ledger-new-project select,
+.main-content .ledger-new-project button {
+  box-sizing: border-box;
+  height: 2.25rem;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+.main-content .ledger-new-project input,
+.main-content .ledger-new-project select {
+  width: auto;
+  padding-left: var(--space-3);
+  border: 1px solid var(--color-border-soft);
+  border-radius: var(--radius-btn);
+}
+
+.main-content .ledger-new-project input {
+  padding-right: var(--space-3);
+}
+
+/* Room for the chevron. */
+.main-content .ledger-new-project select {
+  padding-right: var(--space-7);
+  background-position: right var(--space-3) center;
+}
+
+/* Dates: as wide as "dd.mm.yyyy". */
+.main-content .ledger-new-project input.date-input {
+  width: 8.5rem;
 }
 
 /* Zahnrad right of the Währung: opens the project's settings in place of
