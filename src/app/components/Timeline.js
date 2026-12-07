@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   ArrowUpRight,
   ChevronDown,
@@ -19,6 +26,8 @@ import { useEventsStore } from "../stores/useEventsStore";
 import { useEntriesStore } from "../stores/useEntriesStore";
 import { useProjectsStore } from "../stores/useProjectsStore";
 import { useBookingStore } from "../stores/useBookingStore";
+import { useFinanceStore } from "../stores/useFinanceStore";
+import ConfirmDialog from "./ConfirmDialog";
 import { getRectScale, getViewportCssWidth } from "../../lib/appZoom";
 import { formatMemberLabel } from "../../lib/memberName";
 import "../../styles/timeline.css";
@@ -229,6 +238,15 @@ export default function Timeline({
   const addProject = useProjectsStore((state) => state.addProject);
   const updateProject = useProjectsStore((state) => state.updateProject);
   const deleteProject = useProjectsStore((state) => state.deleteProject);
+  const deleteBookingProject = useBookingStore((state) => state.deleteProject);
+  const bookingShows = useBookingStore((state) => state.shows);
+  // The project popover's "Löschen" asks first (ConfirmDialog).
+  const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const cancelProjectDelete = useCallback(
+    () => setConfirmProjectDelete(false),
+    [],
+  );
   // Booking projects with a Zeitraum are drawn as project bars too.
   const storeBookingProjects = useBookingStore((state) => state.projects);
   const ensureBooking = useBookingStore((state) => state.ensureBooking);
@@ -855,16 +873,35 @@ export default function Timeline({
     }
   };
 
+  // Timeline and Booking projects alike (a Booking one with its shows).
+  // Finanzen reloads: the ledger project went too, or stays on its own when
+  // it has Buchungen.
   const handleProjectDelete = async () => {
-    if (!confirm("Projekt wirklich löschen?")) return;
+    setDeletingProject(true);
     try {
-      await deleteProject(editingProject.id);
+      if (editingProject.source === "booking") {
+        await deleteBookingProject(editingProject.id);
+      } else {
+        await deleteProject(editingProject.id);
+      }
+      const finance = useFinanceStore.getState();
+      if (finance.loaded) {
+        finance.fetchFinance({ silent: true }).catch(() => {});
+      }
+      setConfirmProjectDelete(false);
       setEditingProject(null);
       toast.success("Projekt gelöscht");
     } catch (error) {
       toast.error("Projekt konnte nicht gelöscht werden");
+    } finally {
+      setDeletingProject(false);
     }
   };
+
+  const projectShowCount =
+    editingProject?.source === "booking"
+      ? bookingShows.filter((sh) => sh.project_id === editingProject.id).length
+      : 0;
 
   const upcomingItems = useMemo(
     () => items.filter((item) => item.iso >= todayIso),
@@ -1554,19 +1591,27 @@ export default function Timeline({
             >
               Abbrechen
             </button>
-            {/* Booking projects (with their shows) are not deleted from here. */}
-            {editingProject.source === "timeline" && (
-              <button
-                type="button"
-                className="secondary"
-                onClick={handleProjectDelete}
-                title="Projekt löschen"
-              >
-                <Trash size={14} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="secondary timeline-project-delete"
+              onClick={() => setConfirmProjectDelete(true)}
+              title="Projekt löschen"
+            >
+              <Trash size={14} />
+              Löschen
+            </button>
           </div>
         </form>
+      )}
+
+      {editingProject && confirmProjectDelete && (
+        <ConfirmDialog
+          title="Projekt löschen?"
+          message={`Bist du sicher, dass du «${editingProject.name}»${projectShowCount === 0 ? "" : projectShowCount === 1 ? " mit einer Show" : ` mit allen ${projectShowCount} Shows`} löschen möchtest?${editingProject.source === "booking" ? " Es wird auch in Booking gelöscht." : ""} Buchungen in Finanzen bleiben erhalten. Das kann nicht rückgängig gemacht werden.`}
+          busy={deletingProject}
+          onConfirm={handleProjectDelete}
+          onCancel={cancelProjectDelete}
+        />
       )}
 
       {!loading && !crossWorkspace && (

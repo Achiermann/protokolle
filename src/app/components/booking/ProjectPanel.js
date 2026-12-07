@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import toast from "react-hot-toast";
+import { Trash } from "lucide-react";
 import { useBookingStore } from "../../stores/useBookingStore";
 import { useWorkspacesStore } from "../../stores/useWorkspacesStore";
 import { isAdminRole } from "../../stores/useAuthStore";
 import { countryName, venueCountryCodes } from "@/lib/bookingFields";
 import EditableField from "./EditableField";
 import { formatDate } from "./bookingFormat";
+import ConfirmDialog from "../ConfirmDialog";
+import { useFinanceStore } from "../../stores/useFinanceStore";
 
 // Intern only: project-level settings below the gig — its name, whether it
-// is kept out of Finanzen › Projektbuchhaltung, and which non-admin members
-// may open it.
+// is kept out of Finanzen › Projektbuchhaltung, which non-admin members
+// may open it, and "Projekt löschen".
 // Non-admin workspace members who may open this project (admins see all).
 function ProjectAccess({ projectId }) {
   const members = useWorkspacesStore((state) => state.members);
@@ -73,8 +76,32 @@ export default function ProjectPanel({ project }) {
   const setProjectTerritories = useBookingStore(
     (state) => state.setProjectTerritories,
   );
+  const deleteProject = useBookingStore((state) => state.deleteProject);
   const venues = useBookingStore((state) => state.venues);
+  const shows = useBookingStore((state) => state.shows);
   const territories = project.territories ?? [];
+  const showCount = shows.filter((s) => s.project_id === project.id).length;
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const cancelDelete = useCallback(() => setConfirmDelete(false), []);
+
+  // Booking falls back to the first project once this one is gone. Finanzen
+  // reloads: its ledger project went too, or stays on its own when it has
+  // Buchungen.
+  const handleDelete = async () => {
+    setDeleting(true);
+    try {
+      await deleteProject(project.id);
+      const finance = useFinanceStore.getState();
+      if (finance.loaded)
+        finance.fetchFinance({ silent: true }).catch(() => {});
+      toast.success("Projekt gelöscht");
+    } catch (error) {
+      toast.error(error.message);
+      setDeleting(false);
+      setConfirmDelete(false);
+    }
+  };
 
   // Territorium: which countries' venues appear under Booking › Alle Clubs.
   const handleToggleCountry = async (code) => {
@@ -211,6 +238,25 @@ export default function ProjectPanel({ project }) {
       <div className="booking-project-access">
         <ProjectAccess projectId={project.id} />
       </div>
+      <div className="project-delete-row">
+        <button
+          type="button"
+          className="secondary booking-add-button"
+          onClick={() => setConfirmDelete(true)}
+        >
+          <Trash size={14} strokeWidth={1.5} />
+          Projekt löschen
+        </button>
+      </div>
+      {confirmDelete && (
+        <ConfirmDialog
+          title="Projekt löschen?"
+          message={`Bist du sicher, dass du «${project.name}»${showCount === 0 ? "" : showCount === 1 ? " mit einer Show" : ` mit allen ${showCount} Shows`} löschen möchtest? Auswahl und Mails des Projekts gehen mit. Buchungen in Finanzen bleiben erhalten. Das kann nicht rückgängig gemacht werden.`}
+          busy={deleting}
+          onConfirm={handleDelete}
+          onCancel={cancelDelete}
+        />
+      )}
     </section>
   );
 }

@@ -329,6 +329,14 @@
   font-size: 0.875rem;
 }
 
+/* Projekt-Popover: "Löschen" (with its trash icon) set apart on the right. */
+.timeline-ziel-popover-actions .timeline-project-delete {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
 /* --- Overview table --- */
 
 .timeline-table-section {

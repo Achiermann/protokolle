@@ -1017,6 +1017,25 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
     setDeleting(true);
     try {
       await deleteProject(project.id);
+      // Linked: gone in Booking / the Timeline too (the server deleted it
+      // there) — drop it from those lists without a reload.
+      if (project.booking_project_id) {
+        const id = project.booking_project_id;
+        useBookingStore.setState((state) => ({
+          projects: state.projects.filter((p) => p.id !== id),
+          shows: state.shows.filter((sh) => sh.project_id !== id),
+          projectMembers: state.projectMembers.filter(
+            (m) => m.project_id !== id,
+          ),
+          projectVenues: state.projectVenues.filter((v) => v.project_id !== id),
+        }));
+      }
+      if (project.timeline_project_id) {
+        const id = project.timeline_project_id;
+        useProjectsStore.setState((state) => ({
+          projects: state.projects.filter((p) => p.id !== id),
+        }));
+      }
       setConfirmProjectDelete(false);
       onDeleted();
     } catch (error) {
@@ -1091,10 +1110,7 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
           )}
         </h3>
         {source && (
-          <span
-            className="ledger-source"
-            title={`Name und Löschen in ${source}`}
-          >
+          <span className="ledger-source" title={`Auch in ${source}`}>
             aus {source}
           </span>
         )}
@@ -1115,20 +1131,15 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
           >
             <Settings size={16} strokeWidth={1.5} />
           </button>
-          {!source && (
-            <button
-              type="button"
-              className="secondary booking-add-button"
-              onClick={() => setConfirmProjectDelete(true)}
-            >
-              <Trash size={14} strokeWidth={1.5} />
-              Projekt löschen
-            </button>
-          )}
         </div>
       </div>
 
-      {showSettings && <ProjectSettings project={project} />}
+      {showSettings && (
+        <ProjectSettings
+          project={project}
+          onDelete={() => setConfirmProjectDelete(true)}
+        />
+      )}
 
       {!showSettings && (
         <>
@@ -1382,7 +1393,7 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
       {confirmProjectDelete && (
         <ConfirmDialog
           title="Projekt löschen?"
-          message={`Bist du sicher, dass du «${project.name}»${own.length === 0 ? "" : own.length === 1 ? " mit einer Buchung" : ` mit allen ${own.length} Buchungen`} löschen möchtest? Das kann nicht rückgängig gemacht werden.`}
+          message={`Bist du sicher, dass du «${project.name}»${own.length === 0 ? "" : own.length === 1 ? " mit einer Buchung" : ` mit allen ${own.length} Buchungen`} löschen möchtest?${source === "Booking" ? " Es wird auch in Booking gelöscht, mit allen Shows." : source === "Timeline" ? " Es wird auch aus der Timeline gelöscht." : ""} Das kann nicht rückgängig gemacht werden.`}
           busy={deleting}
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
@@ -1401,7 +1412,7 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
 // A Finanzen-only project (made here before 0057) has no Zeitraum yet: its
 // dates are a draft here; once both are set it becomes a Timeline project
 // (Sonstige), or it takes them along when an Art is picked.
-function ProjectSettings({ project }) {
+function ProjectSettings({ project, onDelete }) {
   const fetchFinance = useFinanceStore((s) => s.fetchFinance);
   const updateFinanceProject = useFinanceStore((s) => s.updateProject);
   const setProjectKind = useFinanceStore((s) => s.setProjectKind);
@@ -1613,6 +1624,18 @@ function ProjectSettings({ project }) {
           </div>
         </dl>
       )}
+      {/* Deletes the project everywhere — with its Buchungen, and in
+          Booking / the Timeline too (asks first). */}
+      <div className="project-delete-row">
+        <button
+          type="button"
+          className="secondary booking-add-button"
+          onClick={onDelete}
+        >
+          <Trash size={14} strokeWidth={1.5} />
+          Projekt löschen
+        </button>
+      </div>
     </section>
   );
 }

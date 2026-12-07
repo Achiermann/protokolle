@@ -63,20 +63,41 @@ export async function PATCH(request, { params }) {
 // DELETE /api/finance/projects/:id — the project and all its Buchungen.
 // Only Finanzen-only projects; linked ones go with their Booking / Timeline
 // project.
+// DELETE /api/finance/projects/:id — the ledger project with all its
+// Buchungen (FK cascade). A project linked to Booking or the Timeline goes
+// there too (with its shows, …): one project, deleted everywhere. The ledger
+// project goes first, so the source's ledger_drop_empty trigger has nothing
+// left to keep.
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
-    const { data, error } = await unlinked(
-      ctx.db
-        .from("finance_projects")
-        .delete()
-        .eq("id", id)
-        .eq("workspace_id", ctx.workspaceId),
-    ).select("id");
+    const { data, error } = await ctx.db
+      .from("finance_projects")
+      .delete()
+      .eq("id", id)
+      .eq("workspace_id", ctx.workspaceId)
+      .select("id, booking_project_id, timeline_project_id");
     if (error) throw error;
     if (!data?.length) return jsonError(403, "FORBIDDEN", "Keine Berechtigung");
+    const { booking_project_id, timeline_project_id } = data[0];
+    if (booking_project_id) {
+      const { error: sourceError } = await ctx.db
+        .from("booking_projects")
+        .delete()
+        .eq("id", booking_project_id)
+        .eq("workspace_id", ctx.workspaceId);
+      if (sourceError) throw sourceError;
+    }
+    if (timeline_project_id) {
+      const { error: sourceError } = await ctx.db
+        .from("projects")
+        .delete()
+        .eq("id", timeline_project_id)
+        .eq("workspace_id", ctx.workspaceId);
+      if (sourceError) throw sourceError;
+    }
     return new NextResponse(null, { status: 204 });
   } catch (error) {
     return jsonError(

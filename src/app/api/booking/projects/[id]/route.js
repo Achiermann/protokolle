@@ -89,3 +89,30 @@ export async function PATCH(request, { params }) {
     );
   }
 }
+
+// DELETE /api/booking/projects/:id (admins only, via RLS). Its shows, venue
+// selection, mails and member access go with it (FK cascade). Its ledger
+// project goes too when it has no Buchungen; otherwise it stays in Finanzen
+// as a project of its own (trigger ledger_drop_empty, migration 0053).
+export async function DELETE(request, { params }) {
+  try {
+    const { id } = await params;
+    const ctx = await bookingContext();
+    if (ctx.error) return ctx.error;
+    const { data, error } = await ctx.db
+      .from("booking_projects")
+      .delete()
+      .eq("id", id)
+      .eq("workspace_id", ctx.workspaceId)
+      .select("id");
+    if (error) throw error;
+    if (!data?.length) return jsonError(403, "FORBIDDEN", "Keine Berechtigung");
+    return new NextResponse(null, { status: 204 });
+  } catch (error) {
+    return jsonError(
+      500,
+      "DELETE_ERROR",
+      error.message || "Löschen fehlgeschlagen",
+    );
+  }
+}

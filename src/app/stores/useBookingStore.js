@@ -115,6 +115,19 @@ export const useBookingStore = create((set, get) => ({
     return data.item;
   },
 
+  // Deletes the project with its shows, venue selection, mails and member
+  // access (the server cascades; the store drops them here too).
+  deleteProject: async (id) => {
+    await request(`/api/booking/projects/${id}`, "DELETE");
+    set((state) => ({
+      projects: state.projects.filter((p) => p.id !== id),
+      shows: state.shows.filter((s) => s.project_id !== id),
+      projectMembers: state.projectMembers.filter((m) => m.project_id !== id),
+      projectVenues: state.projectVenues.filter((v) => v.project_id !== id),
+    }));
+    pingWorkspaceChange();
+  },
+
   renameProject: (id, name) =>
     patchRow(set, get, "projects", "projects", id, { name }),
 

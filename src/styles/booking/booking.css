@@ -202,6 +202,12 @@
   margin-top: var(--space-5);
 }
 
+/* "Projekt löschen" at the end of the project settings (Booking › Projekt,
+   Finanzen › Projekteinstellungen). */
+.project-delete-row {
+  margin-top: var(--space-5);
+}
+
 /* *** INTERN: click-to-edit values *** */
 .booking-editable {
   cursor: text;
