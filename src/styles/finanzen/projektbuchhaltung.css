@@ -113,6 +113,9 @@
 .ledger-col-amount {
   width: 8%;
 }
+.ledger-col-advanced {
+  width: 10%;
+}
 .ledger-col-note {
   width: 12%;
 }

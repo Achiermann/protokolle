@@ -9,6 +9,7 @@ const ENTRY_TEXT_FIELDS = [
   "counterparty",
   "category",
   "account",
+  "advanced_by",
   "note",
 ];
 

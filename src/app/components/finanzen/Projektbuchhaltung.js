@@ -303,6 +303,22 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
     };
   }, [projects, entries]);
 
+  // Offene Auslagen: Ausgaben someone paid privately and has not yet got
+  // back (no "Bezahlt am"), summed per person — what the band owes whom.
+  const owed = useMemo(() => {
+    const map = new Map();
+    for (const e of entries) {
+      if (e.direction !== "out" || e.paid_on || !e.advanced_by) continue;
+      const row = map.get(e.advanced_by) || { count: 0, amount: 0 };
+      row.count += 1;
+      row.amount += Number(e.amount);
+      map.set(e.advanced_by, row);
+    }
+    return [...map.entries()]
+      .map(([person, t]) => ({ person, ...t }))
+      .sort((a, b) => a.person.localeCompare(b.person, "de"));
+  }, [entries]);
+
   const categories = useMemo(() => {
     const map = new Map();
     for (const e of entries) {
@@ -414,6 +430,44 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
         </table>
       </div>
 
+      {owed.length > 0 && (
+        <>
+          <h3 className="ledger-subtitle">Offene Auslagen</h3>
+          <div className="booking-venues-scroll">
+            <table className="entry-list-table booking-venues-table ledger-table">
+              <thead>
+                <tr>
+                  <th>Ausgelegt von</th>
+                  <th className="ledger-num">Buchungen</th>
+                  <th className="ledger-num">Zurückzuzahlen</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {owed.map((o) => (
+                  <tr key={o.person} className="entry-list-table-row">
+                    <td className="booking-venue-name">{o.person}</td>
+                    <td className="ledger-num">{o.count}</td>
+                    <td className="ledger-num">{formatMoney(o.amount)}</td>
+                    <td />
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="ledger-foot-total">
+                  <td colSpan={2}>Total</td>
+                  <td className="ledger-num">
+                    CHF{" "}
+                    {formatMoney(owed.reduce((sum, o) => sum + o.amount, 0))}
+                  </td>
+                  <td />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </>
+      )}
+
       {categories.length > 0 && (
         <>
           <h3 className="ledger-subtitle">Nach Kategorie</h3>
@@ -458,6 +512,8 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
     [projects],
   );
   const isOpen = side === "open";
+  // Ausgaben and Offen: who paid it privately (Auslage).
+  const showAdvanced = side !== "in";
   const rows = useMemo(
     () =>
       entries
@@ -508,10 +564,12 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
               <>
                 <th className="ledger-num">Einnahme</th>
                 <th className="ledger-num">Ausgabe</th>
+                <th>Ausgelegt von</th>
               </>
             ) : (
               <>
                 <th className="ledger-num">Betrag</th>
+                {showAdvanced && <th>Ausgelegt von</th>}
                 <th>Bezahlt am</th>
               </>
             )}
@@ -541,10 +599,12 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
                   <td className="ledger-num">
                     {e.direction === "out" ? formatMoney(e.amount) : ""}
                   </td>
+                  <td>{(e.direction === "out" && e.advanced_by) || ""}</td>
                 </>
               ) : (
                 <>
                   <td className="ledger-num">{formatMoney(e.amount)}</td>
+                  {showAdvanced && <td>{e.advanced_by || ""}</td>}
                   <td className="ledger-date">
                     {e.paid_on ? formatDate(e.paid_on) : "offen"}
                   </td>
@@ -562,7 +622,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
                 <td colSpan={5}>Total offen alle Projekte</td>
                 <td className="ledger-num">{formatMoney(totals.income)}</td>
                 <td className="ledger-num">{formatMoney(totals.expense)}</td>
-                <td colSpan={2} />
+                <td colSpan={3} />
               </tr>
               <tr className="ledger-foot ledger-foot-balance">
                 <td colSpan={6}>Saldo offene Posten</td>
@@ -571,7 +631,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
                 >
                   CHF {formatMoney(totals.result)}
                 </td>
-                <td colSpan={2} />
+                <td colSpan={3} />
               </tr>
             </>
           ) : (
@@ -582,7 +642,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
                   CHF{" "}
                   {formatMoney(side === "in" ? totals.income : totals.expense)}
                 </td>
-                <td colSpan={3} />
+                <td colSpan={showAdvanced ? 4 : 3} />
               </tr>
               <tr className="ledger-foot">
                 <td colSpan={5}>davon offen</td>
@@ -591,7 +651,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
                     side === "in" ? totals.openIncome : totals.openExpense,
                   )}
                 </td>
-                <td colSpan={3} />
+                <td colSpan={showAdvanced ? 4 : 3} />
               </tr>
             </>
           )}
@@ -615,6 +675,7 @@ const COLS = [
   "category",
   "in",
   "out",
+  "advanced_by",
   "paid_on",
   "receipt_no",
   "note",
@@ -778,6 +839,11 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const showOut = mode !== "in";
   const isAll = mode === "all";
   const isSide = mode === "in" || mode === "out";
+  // "Ausgelegt von": only Ausgaben can be paid out of someone's pocket.
+  const showAdvanced = mode !== "in";
+  // Foot cells after the amount column(s) of the Einnahmen / Ausgaben /
+  // Offen tabs: (Ausgelegt von,) Bezahlt am, Beleg, Notiz, delete.
+  const footRest = showAdvanced ? 5 : 4;
   const visible = (entry) =>
     isAll || (mode === "open" ? !entry.paid_on : entry.direction === mode);
 
@@ -789,6 +855,11 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
         ...entries.map((e) => e.category),
       ]),
       counterparty: uniqueSorted(entries.map((e) => e.counterparty)),
+      // Usually a band member; offered from everyone named so far.
+      advanced_by: uniqueSorted([
+        ...entries.map((e) => e.advanced_by),
+        ...entries.map((e) => e.counterparty),
+      ]),
     }),
     [entries],
   );
@@ -897,6 +968,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
     };
     for (const key of ["description", "counterparty", "category"])
       if (draft[key]) fields[key] = draft[key];
+    if (draft.advanced_by) fields.advanced_by = draft.advanced_by;
     if (draft.paid_on) {
       const paid_on = parseDate(draft.paid_on);
       if (!paid_on) {
@@ -957,7 +1029,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   );
   const footRow = (label, { eff, exp }, cls = "", chf = false) => (
     <tr className={`ledger-foot ${cls}`}>
-      <td colSpan={7}>{label}</td>
+      <td colSpan={8}>{label}</td>
       {eff === undefined ? <td /> : footMoney(eff, chf)}
       {exp === undefined ? <td /> : footMoney(exp, chf)}
       <td colSpan={3} />
@@ -1049,6 +1121,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             <col className="ledger-col-category" />
             {showIn && <col className="ledger-col-amount" />}
             {showOut && <col className="ledger-col-amount" />}
+            {showAdvanced && <col className="ledger-col-advanced" />}
             <col className="ledger-col-date" />
             {isAll && <col className="ledger-col-amount" />}
             {isAll && <col className="ledger-col-amount" />}
@@ -1064,7 +1137,12 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               <th>Kategorie</th>
               {showIn && <th className="ledger-num">Einnahme</th>}
               {showOut && <th className="ledger-num">Ausgabe</th>}
-              <th title="Wann das Geld effektiv erhalten / ausbezahlt wurde; leer = noch offen">
+              {showAdvanced && (
+                <th title="Wer die Ausgabe privat bezahlt hat und vom Projekt zurückbekommt">
+                  Ausgelegt von
+                </th>
+              )}
+              <th title="Wann das Geld effektiv erhalten / ausbezahlt wurde (bei Auslagen: zurückbezahlt); leer = noch offen">
                 Bezahlt am
               </th>
               {isAll && (
@@ -1089,7 +1167,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             {/* Saldovortrag: what the project starts with. */}
             {isAll && (
               <tr className="ledger-opening">
-                <td colSpan={7} className="ledger-static">
+                <td colSpan={8} className="ledger-static">
                   Anfangsbestand
                 </td>
                 <td>
@@ -1167,6 +1245,12 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                         />
                       </td>
                     )}
+                    {showAdvanced && (
+                      <td>
+                        {entry.direction === "out" &&
+                          textCell(entry, row, "advanced_by", "Ausgelegt von")}
+                      </td>
+                    )}
                     <td>
                       <Cell
                         row={row}
@@ -1225,6 +1309,9 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               {showOut && (
                 <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
               )}
+              {showAdvanced && (
+                <td>{newCell("advanced_by", "Ausgelegt von")}</td>
+              )}
               <td>
                 {newCell("paid_on", "Bezahlt am", { placeholder: "offen" })}
               </td>
@@ -1246,7 +1333,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                   <td colSpan={4}>Total</td>
                   {footMoney(totals.income)}
                   {footMoney(totals.expense)}
-                  <td colSpan={6} />
+                  <td colSpan={7} />
                 </tr>
                 {footRow("Ergebnis (Einnahmen − Ausgaben)", {
                   exp: totals.result,
@@ -1274,7 +1361,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                     Total {mode === "in" ? "Einnahmen" : "Ausgaben"}
                   </td>
                   {footMoney(mode === "in" ? totals.income : totals.expense)}
-                  <td colSpan={4} />
+                  <td colSpan={footRest} />
                 </tr>
                 <tr className="ledger-foot">
                   <td colSpan={4}>davon bezahlt</td>
@@ -1283,14 +1370,14 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                       ? totals.income - totals.openIncome
                       : totals.expense - totals.openExpense,
                   )}
-                  <td colSpan={4} />
+                  <td colSpan={footRest} />
                 </tr>
                 <tr className="ledger-foot">
                   <td colSpan={4}>davon offen</td>
                   {footMoney(
                     mode === "in" ? totals.openIncome : totals.openExpense,
                   )}
-                  <td colSpan={4} />
+                  <td colSpan={footRest} />
                 </tr>
               </>
             )}
@@ -1300,14 +1387,14 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                   <td colSpan={4}>Total offen</td>
                   {footMoney(totals.openIncome)}
                   {footMoney(totals.openExpense)}
-                  <td colSpan={4} />
+                  <td colSpan={footRest} />
                 </tr>
                 <tr className="ledger-foot ledger-foot-balance">
                   <td colSpan={4}>Saldo offene Posten</td>
                   <td colSpan={2} className="ledger-num">
                     CHF {formatMoney(totals.openIncome - totals.openExpense)}
                   </td>
-                  <td colSpan={4} />
+                  <td colSpan={footRest} />
                 </tr>
               </>
             )}
