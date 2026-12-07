@@ -53,6 +53,11 @@ const PRO_INNERRHODEN_DEADLINES = [
   "2026-10-30",
 ];
 
+// Aargauer Kuratorium, Sparte JazzPop+: Eingabetermine as published on
+// aargauerkuratorium.ch/termine/jazz-pop (only upcoming ones are listed;
+// checked 2026-12-07) — "Verfallfristen", extend annually.
+const AARGAU_DEADLINES = ["2027-01-10", "2027-05-10", "2027-09-10"];
+
 const INLAND = "Konzerttournee Inland";
 const AUSLAND = "Konzerttournee Ausland";
 const TONTRAEGER = "Tonträgerproduktion";
@@ -145,6 +150,25 @@ export const SOURCES = [
       {
         förderbereiche: [INLAND, TONTRAEGER],
         deadlines: { type: "fixed", dates: PRO_INNERRHODEN_DEADLINES },
+      },
+    ],
+  },
+  {
+    // Sparte JazzPop+ (Jazz, Pop, Rock, Rap, Metal …), Schwerpunkte
+    // "Musik-Produktionsbeitrag sowie die Tourneeförderung": Tourneebeitrag
+    // (also tours abroad, e.g. Europa-/Japantourneen 2024–26) and Musik-
+    // Produktionsbeitrag (Tonaufnahmen und digitale Veröffentlichungen).
+    // Aargau-Bezug: Wohnsitz seit 2 Jahren, insgesamt 15 Jahre, or a
+    // besonderer Bezug; nothing retroactive, project only after the Entscheid.
+    sourceUrl: "https://www.aargauerkuratorium.ch/termine/jazz-pop",
+    förderstelle: "Aargauer Kuratorium",
+    kanton: "Aargau",
+    stadt: null,
+    verifiedAt: "2026-12-07",
+    fristen: [
+      {
+        förderbereiche: [INLAND, AUSLAND, TONTRAEGER, PROMOTION],
+        deadlines: { type: "fixed", dates: AARGAU_DEADLINES },
       },
     ],
   },
