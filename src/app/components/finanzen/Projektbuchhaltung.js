@@ -72,11 +72,16 @@ const money = new Intl.NumberFormat("de-CH", {
 });
 const formatMoney = (n) => money.format(Number(n) || 0);
 
-// "1'234.50", "1’234,5", "CHF 80" → 1234.5 / 80; "" → null; junk → NaN.
+// Display currencies (migration 0056). Amounts are stored in CHF; a project
+// shows them converted at the day's rate and converts typed-in ones back.
+const CURRENCIES = ["CHF", "EUR", "GBP", "USD"];
+
+// "1'234.50", "1’234,5", "CHF 80", "€ 80" → 1234.5 / 80; "" → null;
+// junk → NaN.
 const parseAmount = (text) => {
   if (text === null || text === undefined) return null;
   const clean = String(text)
-    .replace(/chf/i, "")
+    .replace(/chf|eur|gbp|usd|[€£$]/gi, "")
     .replace(/['’\s]/g, "")
     .replace(",", ".");
   if (clean === "") return null;
@@ -381,7 +386,7 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
               <th className="ledger-num">Einnahmen</th>
               <th className="ledger-num">Ausgaben</th>
               <th className="ledger-num">Ergebnis</th>
-              <th className="ledger-num">Kontostand effektiv</th>
+              <th className="ledger-num">Kontostand Ist</th>
               <th
                 className="ledger-num"
                 title="Offene Einnahmen − offene Ausgaben"
@@ -804,6 +809,22 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const createEntry = useFinanceStore((s) => s.createEntry);
   const updateEntry = useFinanceStore((s) => s.updateEntry);
   const deleteEntry = useFinanceStore((s) => s.deleteEntry);
+  const rates = useFinanceStore((s) => s.rates);
+  const ensureRates = useFinanceStore((s) => s.ensureRates);
+
+  // Währung: until the rate has arrived (or if it cannot be had) the ledger
+  // stays in CHF, so nothing is ever shown or saved at a wrong rate.
+  const wanted = project.currency || "CHF";
+  const rate = wanted === "CHF" ? 1 : rates?.[wanted] || null;
+  const currency = rate ? wanted : "CHF";
+  const factor = rate || 1;
+  const toView = (chf) => Number(chf) * factor;
+  const toChf = (value) => Math.round((value / factor) * 100) / 100;
+
+  useEffect(() => {
+    if (wanted === "CHF") return;
+    ensureRates().catch((error) => toast.error(error.message));
+  }, [wanted, ensureRates]);
 
   // "Projekt löschen" asks first (ConfirmDialog); a Buchung goes at once.
   const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
@@ -905,7 +926,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
       return undefined;
     }
     const direction = value < 0 ? (side === "in" ? "out" : "in") : side;
-    return { direction, amount: Math.abs(value) };
+    return { direction, amount: toChf(Math.abs(value)) };
   };
 
   const saveAmount = (entry, side, text) => {
@@ -945,7 +966,9 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
       return undefined;
     }
     return save(() =>
-      updateProject(project.id, { opening_balance: value ?? 0 }),
+      updateProject(project.id, {
+        opening_balance: value === null ? 0 : toChf(value),
+      }),
     );
   };
 
@@ -1019,19 +1042,20 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   // Trash at the row end: deletes right away, no question asked.
   const handleDeleteEntry = (id) => save(() => deleteEntry(id));
 
-  // Foot cells: an amount, or a row whose value sits under Saldo effektiv
+  // Foot cells: an amount, or a row whose value sits under Saldo Ist
   // (eff) or Saldo erwartet (exp).
-  const footMoney = (n, chf = false) => (
+  // Takes CHF; shows it in the project's currency.
+  const footMoney = (n, withCode = false) => (
     <td className={`ledger-num ${n < 0 ? "ledger-negative" : ""}`}>
-      {chf ? "CHF " : ""}
-      {formatMoney(n)}
+      {withCode ? `${currency} ` : ""}
+      {formatMoney(toView(n))}
     </td>
   );
-  const footRow = (label, { eff, exp }, cls = "", chf = false) => (
+  const footRow = (label, { eff, exp }, cls = "", withCode = false) => (
     <tr className={`ledger-foot ${cls}`}>
       <td colSpan={8}>{label}</td>
-      {eff === undefined ? <td /> : footMoney(eff, chf)}
-      {exp === undefined ? <td /> : footMoney(exp, chf)}
+      {eff === undefined ? <td /> : footMoney(eff, withCode)}
+      {exp === undefined ? <td /> : footMoney(exp, withCode)}
       <td colSpan={3} />
     </tr>
   );
@@ -1087,8 +1111,25 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             aus {source}
           </span>
         )}
-        {!source && (
-          <div className="booking-venues-buttons">
+        <div className="booking-venues-buttons">
+          <select
+            className="ledger-currency"
+            value={wanted}
+            aria-label="Währung"
+            title="Währung der Anzeige (gespeichert wird in CHF)"
+            onChange={(e) =>
+              save(() =>
+                updateProject(project.id, { currency: e.target.value }),
+              )
+            }
+          >
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+          {!source && (
             <button
               type="button"
               className="secondary booking-add-button"
@@ -1097,8 +1138,8 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               <Trash size={14} strokeWidth={1.5} />
               Projekt löschen
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {Object.entries(suggestions).map(([key, values]) => (
@@ -1135,8 +1176,8 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               <th>Buchungstext</th>
               <th>Zahler / Empfänger</th>
               <th>Kategorie</th>
-              {showIn && <th className="ledger-num">Einnahme</th>}
-              {showOut && <th className="ledger-num">Ausgabe</th>}
+              {showIn && <th className="ledger-num">Ein ({currency})</th>}
+              {showOut && <th className="ledger-num">Aus ({currency})</th>}
               {showAdvanced && (
                 <th title="Wer die Ausgabe privat bezahlt hat und vom Projekt zurückbekommt">
                   Ausgelegt von
@@ -1147,7 +1188,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
               </th>
               {isAll && (
                 <th className="ledger-num" title="Nur bezahlte Buchungen (Ist)">
-                  Saldo effektiv
+                  Saldo Ist
                 </th>
               )}
               {isAll && (
@@ -1175,14 +1216,14 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                     row="opening"
                     col={COLS.length}
                     numeric
-                    value={opening ? opening.toFixed(2) : ""}
-                    display={formatMoney(opening)}
+                    value={opening ? toView(opening).toFixed(2) : ""}
+                    display={formatMoney(toView(opening))}
                     label="Anfangsbestand"
                     onCommit={saveOpening}
                   />
                 </td>
                 <td className="ledger-static ledger-num ledger-saldo">
-                  {formatMoney(opening)}
+                  {formatMoney(toView(opening))}
                 </td>
                 <td colSpan={3} className="ledger-static" />
               </tr>
@@ -1191,7 +1232,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             {runningRows
               .filter(({ entry }) => visible(entry))
               .map(({ entry, effective: eff, expected: exp }, row) => {
-                const amount = Number(entry.amount);
+                const amount = toView(entry.amount);
                 const inValue =
                   entry.direction === "in" && amount ? amount.toFixed(2) : "";
                 const outValue =
@@ -1265,14 +1306,14 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                       <td
                         className={`ledger-static ledger-num ledger-saldo ${eff < 0 ? "ledger-negative" : ""}`}
                       >
-                        {formatMoney(eff)}
+                        {formatMoney(toView(eff))}
                       </td>
                     )}
                     {isAll && (
                       <td
                         className={`ledger-static ledger-num ledger-saldo ${exp < 0 ? "ledger-negative" : ""}`}
                       >
-                        {formatMoney(exp)}
+                        {formatMoney(toView(exp))}
                       </td>
                     )}
                     <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
@@ -1339,7 +1380,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                   exp: totals.result,
                 })}
                 {footRow(
-                  "Kontostand effektiv (bezahlt)",
+                  "Kontostand Ist (bezahlt)",
                   { eff: effective },
                   "ledger-foot-strong",
                   true,
@@ -1392,7 +1433,10 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                 <tr className="ledger-foot ledger-foot-balance">
                   <td colSpan={4}>Saldo offene Posten</td>
                   <td colSpan={2} className="ledger-num">
-                    CHF {formatMoney(totals.openIncome - totals.openExpense)}
+                    {currency}{" "}
+                    {formatMoney(
+                      toView(totals.openIncome - totals.openExpense),
+                    )}
                   </td>
                   <td colSpan={footRest} />
                 </tr>
