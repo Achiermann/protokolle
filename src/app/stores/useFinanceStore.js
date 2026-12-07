@@ -83,6 +83,16 @@ export const useFinanceStore = create((set, get) => ({
     }
   },
 
+  // Projekteinstellungen › Art: moves the project to Booking or Timeline as
+  // its Art needs (migration 0059); `period` only for a Finanzen-only one.
+  setProjectKind: async (id, kind, period = {}) => {
+    await request(`/api/finance/projects/${id}/kind`, "POST", {
+      kind,
+      ...period,
+    });
+    await get().fetchFinance({ silent: true });
+  },
+
   createProject: async (name) => {
     const data = await request("/api/finance/projects", "POST", { name });
     set((state) => ({ projects: [...state.projects, data.item] }));

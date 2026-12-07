@@ -1395,17 +1395,31 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
 // *** PROJEKTEINSTELLUNGEN ***
 // Zahnrad in a project's head: Name, Zeitraum and Art, as in Booking ›
 // Projekt. Name and Zeitraum are saved at the project's source (Booking or
-// Timeline), so every app shows the same; the Art is shown only. A
-// Finanzen-only project (made here before 0057) has just its name.
+// Timeline), so every app shows the same. Changing the Art moves the project
+// to where that Art lives (Tour / Konzertphase / Show → Booking, the others
+// → Timeline), Buchungen kept (migration 0059).
+// A Finanzen-only project (made here before 0057) has no Zeitraum yet: its
+// dates are a draft here; once both are set it becomes a Timeline project
+// (Sonstige), or it takes them along when an Art is picked.
 function ProjectSettings({ project }) {
   const fetchFinance = useFinanceStore((s) => s.fetchFinance);
   const updateFinanceProject = useFinanceStore((s) => s.updateProject);
+  const setProjectKind = useFinanceStore((s) => s.setProjectKind);
   const bookingProjects = useBookingStore((s) => s.projects);
   const ensureBooking = useBookingStore((s) => s.ensureBooking);
+  const fetchBooking = useBookingStore((s) => s.fetchBooking);
   const updateBookingProject = useBookingStore((s) => s.updateProject);
   const timelineProjects = useProjectsStore((s) => s.projects);
   const ensureProjects = useProjectsStore((s) => s.ensureProjects);
+  const fetchProjects = useProjectsStore((s) => s.fetchProjects);
   const updateTimelineProject = useProjectsStore((s) => s.updateProject);
+  // Finanzen-only: the Zeitraum typed in before the project has a source.
+  const [draftPeriod, setDraftPeriod] = useState({
+    start_date: null,
+    end_date: null,
+  });
+  // An Art change is under way (the select stays disabled meanwhile).
+  const [changingKind, setChangingKind] = useState(false);
 
   const isBooking = Boolean(project.booking_project_id);
   const isTimeline = Boolean(project.timeline_project_id);
@@ -1420,6 +1434,7 @@ function ProjectSettings({ project }) {
     : isTimeline
       ? timelineProjects.find((p) => p.id === project.timeline_project_id)
       : null;
+  const period = sourceProject || draftPeriod;
 
   // Saves at the source; the ledger project follows (rename trigger, 0053).
   const saveSource = async (updates) => {
@@ -1451,6 +1466,31 @@ function ProjectSettings({ project }) {
     await saveSource({ name });
   };
 
+  // Moves the project to its new Art's home, then reloads every list that
+  // shows it (Finanzen, Booking, Timeline).
+  const changeKind = async (kind, dates = {}) => {
+    setChangingKind(true);
+    try {
+      await setProjectKind(project.id, kind, dates);
+      await Promise.all([
+        fetchBooking({ silent: true }),
+        fetchProjects({ silent: true }),
+      ]);
+      return true;
+    } catch (error) {
+      toast.error(error.message);
+      return false;
+    } finally {
+      setChangingKind(false);
+    }
+  };
+
+  const handleKind = async (kind) => {
+    if (sourceProject && kind === sourceProject.kind) return;
+    const ok = await changeKind(kind, sourceProject ? {} : draftPeriod);
+    if (ok) toast.success(`Art: ${projectKindLabel(kind)}`);
+  };
+
   // Same rules as Booking › Projekt; a Timeline project needs both dates.
   const handlePeriod = async (key, value) => {
     if (!value && isTimeline) {
@@ -1461,23 +1501,45 @@ function ProjectSettings({ project }) {
     if (
       key === "start_date" &&
       value &&
-      sourceProject.end_date &&
-      sourceProject.end_date < value
+      period.end_date &&
+      period.end_date < value
     )
       updates.end_date = value;
     if (
       key === "end_date" &&
       value &&
-      sourceProject.start_date &&
-      value < sourceProject.start_date
+      period.start_date &&
+      value < period.start_date
     ) {
       toast.error("Ende liegt vor dem Start");
+      return;
+    }
+    if (!sourceProject) {
+      const next = { ...draftPeriod, ...updates };
+      setDraftPeriod(next);
+      // Both dates set: now it can live in the Timeline.
+      if (next.start_date && next.end_date) {
+        const ok = await changeKind("sonstige", next);
+        if (ok) toast.success("Projekt ist jetzt auch in der Timeline");
+      }
       return;
     }
     await saveSource(updates);
   };
 
   const loadingSource = (isBooking || isTimeline) && !sourceProject;
+  // Booking's own "other" isn't offered for new projects; keep it selectable
+  // here so the select shows the truth.
+  const kindOptions =
+    sourceProject && !PROJECT_KINDS.some((k) => k.value === sourceProject.kind)
+      ? [
+          ...PROJECT_KINDS,
+          {
+            value: sourceProject.kind,
+            label: projectKindLabel(sourceProject.kind),
+          },
+        ]
+      : PROJECT_KINDS;
 
   return (
     <section className="booking-sheet booking-project-panel ledger-settings">
@@ -1496,42 +1558,57 @@ function ProjectSettings({ project }) {
               />
             </dd>
           </div>
-          {sourceProject && (
-            <div className="booking-fact">
-              <dt>Zeitraum</dt>
-              <dd className="booking-project-period">
-                <EditableField
-                  value={sourceProject.start_date}
-                  type="date"
-                  label="Start"
-                  placeholder="Start"
-                  onSave={(value) => handlePeriod("start_date", value)}
-                >
-                  {sourceProject.start_date
-                    ? formatDate(sourceProject.start_date)
-                    : null}
-                </EditableField>
-                <span aria-hidden="true">–</span>
-                <EditableField
-                  value={sourceProject.end_date}
-                  type="date"
-                  label="Ende"
-                  placeholder="Ende"
-                  onSave={(value) => handlePeriod("end_date", value)}
-                >
-                  {sourceProject.end_date
-                    ? formatDate(sourceProject.end_date)
-                    : null}
-                </EditableField>
-              </dd>
-            </div>
-          )}
+          <div className="booking-fact">
+            <dt>Zeitraum</dt>
+            <dd className="booking-project-period">
+              <EditableField
+                value={period.start_date}
+                type="date"
+                label="Start"
+                placeholder="Start"
+                onSave={(value) => handlePeriod("start_date", value)}
+              >
+                {period.start_date ? formatDate(period.start_date) : null}
+              </EditableField>
+              <span aria-hidden="true">–</span>
+              <EditableField
+                value={period.end_date}
+                type="date"
+                label="Ende"
+                placeholder="Ende"
+                onSave={(value) => handlePeriod("end_date", value)}
+              >
+                {period.end_date ? formatDate(period.end_date) : null}
+              </EditableField>
+            </dd>
+          </div>
           <div className="booking-fact">
             <dt>Art</dt>
-            <dd>
-              {sourceProject
-                ? `${projectKindLabel(sourceProject.kind)}${isBooking ? " · auch in Booking" : ""}`
-                : "Nur Finanzen"}
+            <dd className="ledger-kind">
+              <select
+                className="ledger-kind-select"
+                aria-label="Art"
+                value={sourceProject ? sourceProject.kind : ""}
+                disabled={changingKind}
+                onChange={(e) => handleKind(e.target.value)}
+              >
+                {!sourceProject && (
+                  <option value="" disabled>
+                    Nur Finanzen
+                  </option>
+                )}
+                {kindOptions.map((k) => (
+                  <option key={k.value} value={k.value}>
+                    {k.label}
+                  </option>
+                ))}
+              </select>
+              {isBooking && (
+                <span className="booking-muted">auch in Booking</span>
+              )}
+              {isTimeline && (
+                <span className="booking-muted">auch in der Timeline</span>
+              )}
             </dd>
           </div>
         </dl>
