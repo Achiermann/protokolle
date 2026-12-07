@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, CalendarClock, Check, ChartGantt, ListTodo } from "lucide-react";
+import {
+  Bell,
+  CalendarClock,
+  Check,
+  ChartGantt,
+  ListTodo,
+  X,
+} from "lucide-react";
 import toast from "react-hot-toast";
 import { useTodosStore } from "../stores/useTodosStore";
 import { useAuthStore } from "../stores/useAuthStore";
@@ -16,9 +23,9 @@ import "../../styles/dashboard.css";
 //   Neue Mitteilungen   — unread changelog comments and Booking replies;
 //                         a click opens the spot (onOpenMessage, lib/jump)
 //   Aktuell             — todos, Ziele and Traktanden due in the next 7 days
-//   Timeline            — the Protokolle Timeline across every workspace
-//                         (/api/dashboard/timeline), each title ending in
-//                         "(Workspace)"; a click opens it in its workspace
+// Under them, "Gesamte Timeline einblenden" opens the Protokolle Timeline
+// across every workspace (/api/dashboard/timeline) full screen: each title
+// ends in "(Workspace)", a click opens it in its workspace; X or Esc closes.
 // Every row opens its spot: a ToDo → Meine ToDos, a Ziel → Timeline, a
 // Traktandum → its row (Alle / Offene Traktanden), in the row's workspace.
 
@@ -69,6 +76,8 @@ export default function Dashboard({ onOpenMessage }) {
   const userId = useAuthStore((state) => state.user?.id);
   // { id, title } while a ToDo title is being edited.
   const [editing, setEditing] = useState(null);
+  // The full-screen Timeline (all workspaces) is open.
+  const [showTimeline, setShowTimeline] = useState(false);
 
   const todos = [...(data?.todos || [])].sort(compareTodos);
   const changelog = data?.changelog || [];
@@ -86,6 +95,16 @@ export default function Dashboard({ onOpenMessage }) {
       .ensureTimeline(userId)
       .catch(() => toast.error("Timeline konnte nicht geladen werden"));
   }, [userId]);
+
+  // Esc closes the full-screen Timeline.
+  useEffect(() => {
+    if (!showTimeline) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") setShowTimeline(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [showTimeline]);
 
   const handleTodoDone = async (todo) => {
     setData((d) => ({
@@ -485,20 +504,46 @@ export default function Dashboard({ onOpenMessage }) {
           </section>
 
           {/* *** TIMELINE (alle Workspaces) *** */}
-          <section className="dashboard-card dashboard-card-timeline">
-            <h3 className="dashboard-card-title">
-              <ChartGantt size={18} className="dashboard-card-icon" />
+          <div className="dashboard-timeline-open">
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setShowTimeline(true)}
+            >
+              <ChartGantt size={16} />
+              Gesamte Timeline einblenden
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showTimeline && (
+        <div
+          className="dashboard-timeline-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Timeline – alle Workspaces"
+        >
+          <div className="dashboard-timeline-header">
+            <h2 className="dashboard-timeline-title">
               Timeline
               <span className="dashboard-card-hint">alle Workspaces</span>
-            </h3>
-            <div className="dashboard-timeline">
-              <Timeline
-                crossWorkspace
-                data={timeline}
-                onOpenTarget={onOpenMessage}
-              />
-            </div>
-          </section>
+            </h2>
+            <button
+              type="button"
+              className="secondary dashboard-timeline-close"
+              title="Schliessen"
+              aria-label="Schliessen"
+              onClick={() => setShowTimeline(false)}
+            >
+              <X size={18} />
+            </button>
+          </div>
+          <Timeline
+            crossWorkspace
+            data={timeline}
+            onOpenTarget={onOpenMessage}
+          />
         </div>
       )}
     </div>

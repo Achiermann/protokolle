@@ -203,7 +203,7 @@ const getTopicColorClass = (topic) => {
 // with `data` from /api/dashboard/timeline instead of the workspace stores.
 // Each title ends in "(Workspace)"; nothing is created or edited here, a
 // click opens the spot in its workspace (`onOpenTarget(target, workspaceId)`,
-// targets as in lib/jump).
+// targets as in lib/jump). Just the strip: no Übersicht table below it.
 export default function Timeline({
   onOpenEntry,
   crossWorkspace = false,
@@ -1569,7 +1569,7 @@ export default function Timeline({
         </form>
       )}
 
-      {!loading && (
+      {!loading && !crossWorkspace && (
         <div className="timeline-table-section">
           <h3 className="timeline-table-title">Übersicht</h3>
           {upcomingItems.length === 0 ? (
