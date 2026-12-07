@@ -102,7 +102,7 @@
   width: 10%;
 }
 .ledger-col-description {
-  width: 22%;
+  width: 18%;
 }
 .ledger-col-counterparty {
   width: 15%;
@@ -111,7 +111,7 @@
   width: 11%;
 }
 .ledger-col-amount {
-  width: 8%;
+  width: 9%;
 }
 .ledger-col-advanced {
   width: 10%;
@@ -126,9 +126,10 @@
 .entry-list-table.ledger-sheet th {
   padding: var(--space-2) var(--space-3);
   text-align: left;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Never cut off with "…": a header that does not fit wraps instead. */
+  white-space: normal;
+  overflow-wrap: break-word;
+  vertical-align: bottom;
   border-bottom: 1px solid var(--color-border);
 }
 
@@ -244,11 +245,25 @@
 
 .entry-list-table.ledger-sheet .ledger-foot-balance td {
   font-weight: 700;
-  font-size: 0.9375rem;
   border-top: 1px solid var(--color-line);
 }
 
 .entry-list-table.ledger-sheet .ledger-foot-strong td {
   font-weight: 600;
   border-top: 1px solid var(--color-border);
+}
+
+/* Währung: next to "Projekt löschen", same height and radius as the button. */
+.main-content .ledger-head .ledger-currency {
+  width: auto;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-btn);
+  /* No arrow: the global select chevron overlapped the code. */
+  background: var(--color-bg);
+  font: inherit;
+  font-size: 0.8125rem;
+  color: var(--color-text);
+  cursor: pointer;
 }
