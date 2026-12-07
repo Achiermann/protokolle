@@ -54,6 +54,21 @@ export const useFinanceStore = create((set, get) => ({
     return get().fetchFinance({ silent: get().loaded });
   }),
 
+  // Wechselkurse (units per 1 CHF) for the display currency; null until
+  // loaded. Fetched once per tab and again after 12 hours.
+  rates: null,
+  ratesDate: null,
+  ratesAt: 0,
+  ensureRates: shareInflight(async () => {
+    if (get().rates && Date.now() - get().ratesAt < 12 * 60 * 60 * 1000) return;
+    const response = await fetch("/api/finance/rates");
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.error?.message || "Wechselkurse nicht verfügbar");
+    }
+    set({ rates: data.rates, ratesDate: data.date, ratesAt: Date.now() });
+  }),
+
   createProject: async (name) => {
     const data = await request("/api/finance/projects", "POST", { name });
     set((state) => ({ projects: [...state.projects, data.item] }));

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { bookingContext, jsonError } from "@/lib/bookingApi";
-import { toAmount } from "@/lib/financeApi";
+import { CURRENCIES, toAmount } from "@/lib/financeApi";
 
 const unlinked = (query) =>
   query.is("booking_project_id", null).is("timeline_project_id", null);
 
-// PATCH /api/finance/projects/:id — { name?, opening_balance? }
+// PATCH /api/finance/projects/:id — { name?, opening_balance?, currency? }
 export async function PATCH(request, { params }) {
   try {
     const { id } = await params;
@@ -28,6 +28,13 @@ export async function PATCH(request, { params }) {
         return jsonError(400, "VALIDATION_ERROR", "Ungültiger Anfangsbestand");
       }
       updates.opening_balance = value;
+    }
+    // Display currency only; amounts stay in CHF (migration 0056).
+    if ("currency" in body) {
+      if (!CURRENCIES.includes(body.currency)) {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültige Währung");
+      }
+      updates.currency = body.currency;
     }
     if (Object.keys(updates).length === 0) {
       return jsonError(400, "VALIDATION_ERROR", "Nichts zu speichern");

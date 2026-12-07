@@ -13,6 +13,9 @@ const ENTRY_TEXT_FIELDS = [
   "note",
 ];
 
+// Projektbuchhaltung's display currencies; amounts are stored in CHF.
+export const CURRENCIES = ["CHF", "EUR", "GBP", "USD"];
+
 // A money value: number or numeric string, rounded to Rappen.
 export const toAmount = (value) => {
   const n = typeof value === "string" ? Number(value) : value;
