@@ -632,10 +632,10 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const updateEntry = useFinanceStore((s) => s.updateEntry);
   const deleteEntry = useFinanceStore((s) => s.deleteEntry);
 
-  // { kind: "entry", entry } | { kind: "project" } while the dialog is open.
-  const [pendingDelete, setPendingDelete] = useState(null);
+  // "Projekt löschen" asks first (ConfirmDialog); a Buchung goes at once.
+  const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const cancelDelete = useCallback(() => setPendingDelete(null), []);
+  const cancelDelete = useCallback(() => setConfirmProjectDelete(false), []);
 
   // The empty row's typed-in values, by column key. The ref is read when the
   // row loses focus (the cell's own blur has just written it).
@@ -800,19 +800,18 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const confirmDelete = async () => {
     setDeleting(true);
     try {
-      if (pendingDelete.kind === "project") {
-        await deleteProject(project.id);
-        onDeleted();
-      } else {
-        await deleteEntry(pendingDelete.entry.id);
-      }
-      setPendingDelete(null);
+      await deleteProject(project.id);
+      setConfirmProjectDelete(false);
+      onDeleted();
     } catch (error) {
       toast.error(error.message);
     } finally {
       setDeleting(false);
     }
   };
+
+  // Trash at the row end: deletes right away, no question asked.
+  const handleDeleteEntry = (id) => save(() => deleteEntry(id));
 
   // Text cell of a Buchung.
   const textCell = (entry, row, key, label) => (
@@ -870,7 +869,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
             <button
               type="button"
               className="secondary booking-add-button"
-              onClick={() => setPendingDelete({ kind: "project" })}
+              onClick={() => setConfirmProjectDelete(true)}
             >
               <Trash size={14} strokeWidth={1.5} />
               Projekt löschen
@@ -1026,9 +1025,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                         tabIndex={-1}
                         title="Buchung löschen"
                         aria-label="Buchung löschen"
-                        onClick={() =>
-                          setPendingDelete({ kind: "entry", entry })
-                        }
+                        onClick={() => handleDeleteEntry(entry.id)}
                       >
                         <Trash size={15} strokeWidth={1.5} />
                       </button>
@@ -1116,27 +1113,10 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
         </table>
       </div>
 
-      {pendingDelete && (
+      {confirmProjectDelete && (
         <ConfirmDialog
-          title={
-            pendingDelete.kind === "project"
-              ? "Projekt löschen?"
-              : "Buchung löschen?"
-          }
-          message={
-            pendingDelete.kind === "project"
-              ? `Bist du sicher, dass du «${project.name}»${own.length === 0 ? "" : own.length === 1 ? " mit einer Buchung" : ` mit allen ${own.length} Buchungen`} löschen möchtest? Das kann nicht rückgängig gemacht werden.`
-              : `Bist du sicher, dass du die Buchung «${[
-                  formatDate(pendingDelete.entry.entry_date),
-                  pendingDelete.entry.receipt_no &&
-                    `Beleg ${pendingDelete.entry.receipt_no}`,
-                  pendingDelete.entry.description,
-                ]
-                  .filter(Boolean)
-                  .join(
-                    " · ",
-                  )}» löschen möchtest? Das kann nicht rückgängig gemacht werden.`
-          }
+          title="Projekt löschen?"
+          message={`Bist du sicher, dass du «${project.name}»${own.length === 0 ? "" : own.length === 1 ? " mit einer Buchung" : ` mit allen ${own.length} Buchungen`} löschen möchtest? Das kann nicht rückgängig gemacht werden.`}
           busy={deleting}
           onConfirm={confirmDelete}
           onCancel={cancelDelete}
