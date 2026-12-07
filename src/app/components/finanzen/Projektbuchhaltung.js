@@ -22,6 +22,14 @@ import "../../../styles/finanzen/projektbuchhaltung.css";
 
 const OVERVIEW = "overview";
 
+// Second tab row (as Förderbereiche's Projekte row): the whole journal, or
+// only its Einnahmen / Ausgaben — in a project and across all of them.
+const MODES = [
+  { key: "all", label: "Projektbuchhaltung" },
+  { key: "in", label: "Einnahmen" },
+  { key: "out", label: "Ausgaben" },
+];
+
 // Where a project comes from: Booking and Timeline projects show up here by
 // themselves (unless marked "Nicht in Buchhaltung", migration 0053); their
 // name and deletion belong to that app. null = made in Finanzen.
@@ -109,6 +117,7 @@ export default function Projektbuchhaltung() {
   const createProject = useFinanceStore((s) => s.createProject);
 
   const [selected, setSelected] = useState(OVERVIEW);
+  const [mode, setMode] = useState("all");
   const [creating, setCreating] = useState(false);
 
   const project = projects.find((p) => p.id === selected) || null;
@@ -156,12 +165,14 @@ export default function Projektbuchhaltung() {
           <h2 className="section-title">Projektbuchhaltung</h2>
         </div>
 
-        <div className="booking-project-picker" role="tablist">
+        {/* Same two-row rider as Förderbereiche: first row the projects,
+            second row the whole journal or only Einnahmen / Ausgaben. */}
+        <div className="booking-tabs" role="tablist" aria-label="Projekte">
           <button
             type="button"
             role="tab"
             aria-selected={view === OVERVIEW}
-            className={`booking-project-pill ${view === OVERVIEW ? "active" : ""}`}
+            className={`booking-tab booking-tab-even ${view === OVERVIEW ? "active" : ""}`}
             onClick={() => setSelected(OVERVIEW)}
           >
             Übersicht
@@ -172,7 +183,7 @@ export default function Projektbuchhaltung() {
               type="button"
               role="tab"
               aria-selected={view === p.id}
-              className={`booking-project-pill ${view === p.id ? "active" : ""}`}
+              className={`booking-tab booking-tab-even ${view === p.id ? "active" : ""}`}
               onClick={() => setSelected(p.id)}
             >
               {p.name}
@@ -180,13 +191,32 @@ export default function Projektbuchhaltung() {
           ))}
           <button
             type="button"
-            className="booking-project-pill booking-add-button"
+            className="booking-tab booking-add-button"
             onClick={handleNewProject}
             disabled={creating}
           >
             <Plus size={14} />
             Neues Projekt
           </button>
+        </div>
+
+        <div
+          className="booking-tabs booking-show-tabs"
+          role="tablist"
+          aria-label="Ansicht"
+        >
+          {MODES.map((m) => (
+            <button
+              key={m.key}
+              type="button"
+              role="tab"
+              aria-selected={mode === m.key}
+              className={`booking-tab booking-tab-even ${mode === m.key ? "active" : ""}`}
+              onClick={() => setMode(m.key)}
+            >
+              {m.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -196,6 +226,7 @@ export default function Projektbuchhaltung() {
         <Overview
           projects={projects}
           entries={entries}
+          mode={mode}
           onOpenProject={setSelected}
           headTop={toolbarHeight}
         />
@@ -206,6 +237,7 @@ export default function Projektbuchhaltung() {
           key={project.id}
           project={project}
           entries={entries}
+          mode={mode}
           headTop={toolbarHeight}
           onDeleted={() => setSelected(OVERVIEW)}
         />
@@ -217,7 +249,7 @@ export default function Projektbuchhaltung() {
 // *** ÜBERSICHT ***
 // Every project with its totals, then Einnahmen / Ausgaben per Kategorie
 // across all projects.
-function Overview({ projects, entries, onOpenProject, headTop }) {
+function Overview({ projects, entries, mode, onOpenProject, headTop }) {
   const rows = useMemo(
     () =>
       projects.map((p) => {
@@ -272,6 +304,18 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
       <div className="entry-list-empty">
         <p>Noch keine Projekte. Mit „+ Neues Projekt“ anlegen.</p>
       </div>
+    );
+  }
+
+  if (mode !== "all") {
+    return (
+      <SideList
+        projects={projects}
+        entries={entries}
+        side={mode}
+        onOpenProject={onOpenProject}
+        headTop={headTop}
+      />
     );
   }
 
@@ -367,6 +411,83 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
         </>
       )}
     </>
+  );
+}
+
+// Übersicht › Einnahmen / Ausgaben: every Buchung of that side across all
+// projects, newest first; a click opens its project.
+function SideList({ projects, entries, side, onOpenProject, headTop }) {
+  const projectById = useMemo(
+    () => new Map(projects.map((p) => [p.id, p])),
+    [projects],
+  );
+  const rows = useMemo(
+    () =>
+      entries
+        .filter((e) => e.direction === side && projectById.has(e.project_id))
+        .sort((a, b) => compareEntries(b, a)),
+    [entries, side, projectById],
+  );
+  const total = rows.reduce((sum, e) => sum + Number(e.amount), 0);
+  const label = side === "in" ? "Einnahmen" : "Ausgaben";
+
+  if (rows.length === 0) {
+    return (
+      <div className="entry-list-empty">
+        <p>Noch keine {label}.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className="booking-venues-scroll booking-venues-sticky"
+      style={{ "--venues-head-top": `${headTop}px` }}
+    >
+      <table className="entry-list-table booking-venues-table ledger-table">
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th>Projekt</th>
+            <th>Beleg</th>
+            <th>Buchungstext</th>
+            <th>{side === "in" ? "Zahler" : "Empfänger"}</th>
+            <th>Kategorie</th>
+            <th>Konto</th>
+            <th className="ledger-num">Betrag</th>
+            <th aria-hidden="true" />
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((e) => (
+            <tr
+              key={e.id}
+              className="entry-list-table-row ledger-row-link"
+              onClick={() => onOpenProject(e.project_id)}
+            >
+              <td className="ledger-date">{formatDate(e.entry_date)}</td>
+              <td className="booking-venue-name">
+                {projectById.get(e.project_id).name}
+              </td>
+              <td>{e.receipt_no || "—"}</td>
+              <td>{e.description || "—"}</td>
+              <td>{e.counterparty || "—"}</td>
+              <td>{e.category || "—"}</td>
+              <td>{e.account || "—"}</td>
+              <td className="ledger-num">{formatMoney(e.amount)}</td>
+              <td />
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr className="ledger-foot-total">
+            <td colSpan={7}>Total {label} alle Projekte</td>
+            <td className="ledger-num">CHF {formatMoney(total)}</td>
+            <td />
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
@@ -502,7 +623,9 @@ function Cell({
   );
 }
 
-function ProjectLedger({ project, entries, headTop, onDeleted }) {
+// mode "in" / "out": only that side's Buchungen and amount column — no
+// Saldo, no Anfangsbestand; the empty row books on that side.
+function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
   const updateProject = useFinanceStore((s) => s.updateProject);
   const deleteProject = useFinanceStore((s) => s.deleteProject);
   const createEntry = useFinanceStore((s) => s.createEntry);
@@ -537,6 +660,9 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
   const totals = totalsOf(own);
   const balance = opening + totals.result;
   const listId = `ledger-${project.id}`;
+  const showIn = mode !== "out";
+  const showOut = mode !== "in";
+  const isAll = mode === "all";
 
   // Suggestions come from every project of the workspace.
   const suggestions = useMemo(
@@ -653,6 +779,8 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
       if (update) Object.assign(fields, update);
     }
     if (draft.note) fields.note = draft.note;
+    // Einnahmen / Ausgaben tab: a row without amount still lands there.
+    if (!isAll && !fields.direction) fields.direction = mode;
 
     // Cleared first, so typing on in the empty row starts the next Buchung.
     resetDraft();
@@ -771,9 +899,9 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
             <col className="ledger-col-counterparty" />
             <col className="ledger-col-category" />
             <col className="ledger-col-account" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-amount" />
+            {showIn && <col className="ledger-col-amount" />}
+            {showOut && <col className="ledger-col-amount" />}
+            {isAll && <col className="ledger-col-amount" />}
             <col className="ledger-col-note" />
             <col className="ledger-col-delete" />
           </colgroup>
@@ -785,110 +913,129 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
               <th>Zahler / Empfänger</th>
               <th>Kategorie</th>
               <th>Konto</th>
-              <th className="ledger-num">Einnahme</th>
-              <th className="ledger-num">Ausgabe</th>
-              <th className="ledger-num">Saldo</th>
+              {showIn && <th className="ledger-num">Einnahme</th>}
+              {showOut && <th className="ledger-num">Ausgabe</th>}
+              {isAll && <th className="ledger-num">Saldo</th>}
               <th>Notiz</th>
               <th aria-hidden="true" />
             </tr>
           </thead>
           <tbody>
             {/* Saldovortrag: what the project starts with. */}
-            <tr className="ledger-opening">
-              <td colSpan={8} className="ledger-static">
-                Anfangsbestand
-              </td>
-              <td>
-                <Cell
-                  row="opening"
-                  col={8}
-                  numeric
-                  value={opening ? opening.toFixed(2) : ""}
-                  display={formatMoney(opening)}
-                  label="Anfangsbestand"
-                  onCommit={saveOpening}
-                />
-              </td>
-              <td colSpan={2} className="ledger-static" />
-            </tr>
+            {isAll && (
+              <tr className="ledger-opening">
+                <td colSpan={8} className="ledger-static">
+                  Anfangsbestand
+                </td>
+                <td>
+                  <Cell
+                    row="opening"
+                    col={8}
+                    numeric
+                    value={opening ? opening.toFixed(2) : ""}
+                    display={formatMoney(opening)}
+                    label="Anfangsbestand"
+                    onCommit={saveOpening}
+                  />
+                </td>
+                <td colSpan={2} className="ledger-static" />
+              </tr>
+            )}
 
-            {runningRows.map(({ entry, saldo }, row) => {
-              const amount = Number(entry.amount);
-              const inValue =
-                entry.direction === "in" && amount ? amount.toFixed(2) : "";
-              const outValue =
-                entry.direction === "out" && amount ? amount.toFixed(2) : "";
-              return (
-                <tr key={entry.id}>
-                  <td>
-                    <Cell
-                      row={row}
-                      col={0}
-                      value={formatDate(entry.entry_date)}
-                      label="Datum"
-                      onCommit={(text) => saveDate(entry, text)}
-                    />
-                  </td>
-                  <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
-                  <td>{textCell(entry, row, "description", "Buchungstext")}</td>
-                  <td>
-                    {textCell(entry, row, "counterparty", "Zahler / Empfänger")}
-                  </td>
-                  <td>{textCell(entry, row, "category", "Kategorie")}</td>
-                  <td>{textCell(entry, row, "account", "Konto")}</td>
-                  <td>
-                    <Cell
-                      row={row}
-                      col={6}
-                      numeric
-                      value={inValue}
-                      display={inValue && formatMoney(inValue)}
-                      label="Einnahme"
-                      onCommit={(text) => saveAmount(entry, "in", text)}
-                    />
-                  </td>
-                  <td>
-                    <Cell
-                      row={row}
-                      col={7}
-                      numeric
-                      value={outValue}
-                      display={outValue && formatMoney(outValue)}
-                      label="Ausgabe"
-                      onCommit={(text) => saveAmount(entry, "out", text)}
-                    />
-                  </td>
-                  <td
-                    className={`ledger-static ledger-num ledger-saldo ${saldo < 0 ? "ledger-negative" : ""}`}
-                  >
-                    {formatMoney(saldo)}
-                  </td>
-                  <td>
-                    <Cell
-                      row={row}
-                      col={9}
-                      value={entry.note}
-                      label="Notiz"
-                      onCommit={(value) =>
-                        saveEntry(entry.id, { note: value || null })
-                      }
-                    />
-                  </td>
-                  <td className="ledger-static ledger-delete">
-                    {/* Out of the Tab order: Tab goes cell to cell. */}
-                    <button
-                      type="button"
-                      tabIndex={-1}
-                      title="Buchung löschen"
-                      aria-label="Buchung löschen"
-                      onClick={() => setPendingDelete({ kind: "entry", entry })}
-                    >
-                      <Trash size={15} strokeWidth={1.5} />
-                    </button>
-                  </td>
-                </tr>
-              );
-            })}
+            {runningRows
+              .filter(({ entry }) => isAll || entry.direction === mode)
+              .map(({ entry, saldo }, row) => {
+                const amount = Number(entry.amount);
+                const inValue =
+                  entry.direction === "in" && amount ? amount.toFixed(2) : "";
+                const outValue =
+                  entry.direction === "out" && amount ? amount.toFixed(2) : "";
+                return (
+                  <tr key={entry.id}>
+                    <td>
+                      <Cell
+                        row={row}
+                        col={0}
+                        value={formatDate(entry.entry_date)}
+                        label="Datum"
+                        onCommit={(text) => saveDate(entry, text)}
+                      />
+                    </td>
+                    <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
+                    <td>
+                      {textCell(entry, row, "description", "Buchungstext")}
+                    </td>
+                    <td>
+                      {textCell(
+                        entry,
+                        row,
+                        "counterparty",
+                        "Zahler / Empfänger",
+                      )}
+                    </td>
+                    <td>{textCell(entry, row, "category", "Kategorie")}</td>
+                    <td>{textCell(entry, row, "account", "Konto")}</td>
+                    {showIn && (
+                      <td>
+                        <Cell
+                          row={row}
+                          col={6}
+                          numeric
+                          value={inValue}
+                          display={inValue && formatMoney(inValue)}
+                          label="Einnahme"
+                          onCommit={(text) => saveAmount(entry, "in", text)}
+                        />
+                      </td>
+                    )}
+                    {showOut && (
+                      <td>
+                        <Cell
+                          row={row}
+                          col={7}
+                          numeric
+                          value={outValue}
+                          display={outValue && formatMoney(outValue)}
+                          label="Ausgabe"
+                          onCommit={(text) => saveAmount(entry, "out", text)}
+                        />
+                      </td>
+                    )}
+                    {isAll && (
+                      <td
+                        className={`ledger-static ledger-num ledger-saldo ${saldo < 0 ? "ledger-negative" : ""}`}
+                      >
+                        {formatMoney(saldo)}
+                      </td>
+                    )}
+                    <td>
+                      <Cell
+                        row={row}
+                        col={9}
+                        value={entry.note}
+                        label="Notiz"
+                        onCommit={(value) =>
+                          saveEntry(entry.id, { note: value || null })
+                        }
+                      />
+                    </td>
+                    <td className="ledger-static ledger-delete">
+                      {/* Out of the Tab order: Tab goes cell to cell. */}
+                      <button
+                        type="button"
+                        tabIndex={-1}
+                        title="Buchung löschen"
+                        aria-label="Buchung löschen"
+                        onClick={() =>
+                          setPendingDelete({ kind: "entry", entry })
+                        }
+                      >
+                        <Trash size={15} strokeWidth={1.5} />
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
 
             {/* Always one empty row to type the next Buchung into. */}
             <tr className="ledger-new-row" onBlur={handleNewRowBlur}>
@@ -906,9 +1053,13 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
               <td>{newCell("counterparty", "Zahler / Empfänger")}</td>
               <td>{newCell("category", "Kategorie")}</td>
               <td>{newCell("account", "Konto")}</td>
-              <td>{newCell("in", "Einnahme", { numeric: true })}</td>
-              <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
-              <td className="ledger-static" />
+              {showIn && (
+                <td>{newCell("in", "Einnahme", { numeric: true })}</td>
+              )}
+              {showOut && (
+                <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
+              )}
+              {isAll && <td className="ledger-static" />}
               <td>
                 <Cell
                   row={NEW_ROW}
@@ -922,30 +1073,45 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
             </tr>
           </tbody>
           <tfoot>
-            <tr className="ledger-foot-total">
-              <td colSpan={6}>Total</td>
-              <td className="ledger-num">{formatMoney(totals.income)}</td>
-              <td className="ledger-num">{formatMoney(totals.expense)}</td>
-              <td colSpan={3} />
-            </tr>
-            <tr className="ledger-foot">
-              <td colSpan={8}>Ergebnis (Einnahmen − Ausgaben)</td>
-              <td
-                className={`ledger-num ${totals.result < 0 ? "ledger-negative" : ""}`}
-              >
-                {formatMoney(totals.result)}
-              </td>
-              <td colSpan={2} />
-            </tr>
-            <tr className="ledger-foot ledger-foot-balance">
-              <td colSpan={8}>Kontostand</td>
-              <td
-                className={`ledger-num ${balance < 0 ? "ledger-negative" : ""}`}
-              >
-                CHF {formatMoney(balance)}
-              </td>
-              <td colSpan={2} />
-            </tr>
+            {isAll ? (
+              <>
+                <tr className="ledger-foot-total">
+                  <td colSpan={6}>Total</td>
+                  <td className="ledger-num">{formatMoney(totals.income)}</td>
+                  <td className="ledger-num">{formatMoney(totals.expense)}</td>
+                  <td colSpan={3} />
+                </tr>
+                <tr className="ledger-foot">
+                  <td colSpan={8}>Ergebnis (Einnahmen − Ausgaben)</td>
+                  <td
+                    className={`ledger-num ${totals.result < 0 ? "ledger-negative" : ""}`}
+                  >
+                    {formatMoney(totals.result)}
+                  </td>
+                  <td colSpan={2} />
+                </tr>
+                <tr className="ledger-foot ledger-foot-balance">
+                  <td colSpan={8}>Kontostand</td>
+                  <td
+                    className={`ledger-num ${balance < 0 ? "ledger-negative" : ""}`}
+                  >
+                    CHF {formatMoney(balance)}
+                  </td>
+                  <td colSpan={2} />
+                </tr>
+              </>
+            ) : (
+              <tr className="ledger-foot-total ledger-foot-balance">
+                <td colSpan={6}>
+                  Total {mode === "in" ? "Einnahmen" : "Ausgaben"}
+                </td>
+                <td className="ledger-num">
+                  CHF{" "}
+                  {formatMoney(mode === "in" ? totals.income : totals.expense)}
+                </td>
+                <td colSpan={2} />
+              </tr>
+            )}
           </tfoot>
         </table>
       </div>
