@@ -28,6 +28,13 @@ export function validateEntryBody(body) {
     if (!isIsoDate(body.entry_date)) return { error: "Ungültiges Datum" };
     updates.entry_date = body.entry_date;
   }
+  // Bezahlt am: a date, or null = still open.
+  if ("paid_on" in body) {
+    if (body.paid_on !== null && !isIsoDate(body.paid_on)) {
+      return { error: "Ungültiges Zahlungsdatum" };
+    }
+    updates.paid_on = body.paid_on;
+  }
   if ("direction" in body) {
     if (body.direction !== "in" && body.direction !== "out") {
       return { error: "Ungültige Buchungsart" };

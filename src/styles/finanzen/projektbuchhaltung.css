@@ -100,16 +100,13 @@
   width: 5%;
 }
 .ledger-col-description {
-  width: 19%;
+  width: 22%;
 }
 .ledger-col-counterparty {
-  width: 13%;
+  width: 15%;
 }
 .ledger-col-category {
   width: 11%;
-}
-.ledger-col-account {
-  width: 8%;
 }
 .ledger-col-amount {
   width: 8%;
