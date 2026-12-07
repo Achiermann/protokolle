@@ -371,6 +371,137 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
 }
 
 // *** PROJEKT ***
+// Spreadsheet-style journal: every cell is an input filling the whole cell.
+// Tab / Shift+Tab move along the row, Enter moves down, Escape reverts.
+// A cell saves when it is left. The last row is always empty: type into it
+// and the Buchung is created once focus leaves the row (or on Enter).
+
+// Column keys, in order; data-col on the inputs (Enter → same column below).
+const COLS = [
+  "date",
+  "receipt_no",
+  "description",
+  "counterparty",
+  "category",
+  "account",
+  "in",
+  "out",
+];
+const NEW_ROW = "new";
+const EMPTY_DRAFT = {};
+
+// "7.12.", "07.12.26", "7.12.2026", "2026-12-07" → ISO; "" → null;
+// anything else → undefined (invalid).
+const parseDate = (text) => {
+  const t = (text || "").trim();
+  if (!t) return null;
+  let y;
+  let m;
+  let d;
+  const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(t);
+  const de = /^(\d{1,2})[./](\d{1,2})\.?(?:[./]?(\d{2}|\d{4}))?$/.exec(t);
+  if (iso) [, y, m, d] = iso.map(Number);
+  else if (de) {
+    d = Number(de[1]);
+    m = Number(de[2]);
+    y = de[3]
+      ? Number(de[3].length === 2 ? `20${de[3]}` : de[3])
+      : new Date().getFullYear();
+  } else return undefined;
+  const date = new Date(y, m - 1, d);
+  if (
+    date.getFullYear() !== y ||
+    date.getMonth() !== m - 1 ||
+    date.getDate() !== d
+  )
+    return undefined;
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${y}-${pad(m)}-${pad(d)}`;
+};
+
+// One cell: shows `display` while idle, the editable `value` while focused.
+function Cell({
+  value,
+  display,
+  onCommit,
+  row,
+  col,
+  label,
+  list,
+  placeholder,
+  numeric = false,
+}) {
+  const [draft, setDraft] = useState(null); // null = not being edited
+  const draftRef = useRef(null);
+  const skipRef = useRef(false);
+  const raw = value ?? "";
+
+  const setBoth = (next) => {
+    draftRef.current = next;
+    setDraft(next);
+  };
+
+  const handleKeyDown = (e) => {
+    if (e.key === "Escape") {
+      e.preventDefault();
+      skipRef.current = true;
+      e.currentTarget.blur();
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const table = e.currentTarget.closest("table");
+      const input = e.currentTarget;
+      const nextRow = row === NEW_ROW ? NEW_ROW : row + 1;
+      input.blur();
+      // The row below, else the empty row (from the last Buchung) — or, in
+      // the empty row, its first cell again for the next Buchung.
+      const below =
+        row === NEW_ROW
+          ? table?.querySelector(`input[data-row="${NEW_ROW}"][data-col="0"]`)
+          : table?.querySelector(
+              `input[data-row="${nextRow}"][data-col="${col}"]`,
+            ) ||
+            table?.querySelector(
+              `input[data-row="${NEW_ROW}"][data-col="${col}"]`,
+            );
+      below?.focus();
+    }
+  };
+
+  return (
+    <input
+      className={`ledger-cell ${numeric ? "ledger-cell-num" : ""}`}
+      value={draft ?? display ?? raw}
+      data-row={row}
+      data-col={col}
+      aria-label={label}
+      list={list}
+      placeholder={placeholder}
+      autoComplete="off"
+      onFocus={(e) => {
+        setBoth(String(raw));
+        const el = e.currentTarget;
+        // Select all once the raw value is in, like a spreadsheet.
+        requestAnimationFrame(() => {
+          if (document.activeElement === el) el.select();
+        });
+      }}
+      onChange={(e) => setBoth(e.target.value)}
+      onKeyDown={handleKeyDown}
+      onBlur={() => {
+        const next = draftRef.current;
+        setBoth(null);
+        if (skipRef.current) {
+          skipRef.current = false;
+          return;
+        }
+        if (next !== null && next.trim() !== String(raw).trim()) {
+          onCommit(next.trim());
+        }
+      }}
+    />
+  );
+}
+
 function ProjectLedger({ project, entries, headTop, onDeleted }) {
   const updateProject = useFinanceStore((s) => s.updateProject);
   const deleteProject = useFinanceStore((s) => s.deleteProject);
@@ -378,11 +509,23 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
   const updateEntry = useFinanceStore((s) => s.updateEntry);
   const deleteEntry = useFinanceStore((s) => s.deleteEntry);
 
-  const [adding, setAdding] = useState(false);
   // { kind: "entry", entry } | { kind: "project" } while the dialog is open.
   const [pendingDelete, setPendingDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const cancelDelete = useCallback(() => setPendingDelete(null), []);
+
+  // The empty row's typed-in values, by column key. The ref is read when the
+  // row loses focus (the cell's own blur has just written it).
+  const [newDraft, setNewDraft] = useState(EMPTY_DRAFT);
+  const newDraftRef = useRef(EMPTY_DRAFT);
+  const setDraftField = (key, value) => {
+    newDraftRef.current = { ...newDraftRef.current, [key]: value };
+    setNewDraft(newDraftRef.current);
+  };
+  const resetDraft = (next = EMPTY_DRAFT) => {
+    newDraftRef.current = next;
+    setNewDraft(next);
+  };
 
   const own = useMemo(
     () =>
@@ -393,6 +536,7 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
   const opening = Number(project.opening_balance);
   const totals = totalsOf(own);
   const balance = opening + totals.result;
+  const listId = `ledger-${project.id}`;
 
   // Suggestions come from every project of the workspace.
   const suggestions = useMemo(
@@ -419,6 +563,14 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
     });
   }, [own, opening]);
 
+  const nextReceiptNo = () =>
+    String(
+      own.reduce((max, e) => {
+        const n = parseInt(e.receipt_no, 10);
+        return Number.isFinite(n) && n > max ? n : max;
+      }, 0) + 1,
+    );
+
   const save = async (fn) => {
     try {
       await fn();
@@ -429,20 +581,38 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
 
   const saveEntry = (id, updates) => save(() => updateEntry(id, updates));
 
-  // Einnahme / Ausgabe cell: a value moves the Buchung to that side; a
-  // negative one to the other side; clearing it sets the amount to 0.
-  const saveAmount = (entry, side, text) => {
+  // Einnahme / Ausgabe: a value puts the Buchung on that side, a negative
+  // one on the other side. → { direction, amount } | null (cleared) |
+  // undefined (invalid, already reported).
+  const amountUpdate = (side, text) => {
     const value = parseAmount(text);
-    if (value === null) {
-      if (entry.direction === side) return saveEntry(entry.id, { amount: 0 });
-      return undefined;
-    }
+    if (value === null) return null;
     if (!Number.isFinite(value)) {
       toast.error("Ungültiger Betrag");
       return undefined;
     }
     const direction = value < 0 ? (side === "in" ? "out" : "in") : side;
-    return saveEntry(entry.id, { direction, amount: Math.abs(value) });
+    return { direction, amount: Math.abs(value) };
+  };
+
+  const saveAmount = (entry, side, text) => {
+    const update = amountUpdate(side, text);
+    if (update === undefined) return undefined;
+    if (update === null) {
+      // Clearing the other side's empty cell changes nothing.
+      if (entry.direction === side) return saveEntry(entry.id, { amount: 0 });
+      return undefined;
+    }
+    return saveEntry(entry.id, update);
+  };
+
+  const saveDate = (entry, text) => {
+    const iso = parseDate(text);
+    if (!iso) {
+      toast.error("Ungültiges Datum (z.B. 7.12.26)");
+      return undefined;
+    }
+    return saveEntry(entry.id, { entry_date: iso });
   };
 
   const saveOpening = (text) => {
@@ -456,24 +626,47 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
     );
   };
 
-  // A new Buchung: today, next Beleg-Nr. of the project, filled in inline.
-  const handleNewEntry = async () => {
-    const highest = own.reduce((max, e) => {
-      const n = parseInt(e.receipt_no, 10);
-      return Number.isFinite(n) && n > max ? n : max;
-    }, 0);
-    setAdding(true);
+  // The empty row became a Buchung: focus left the row (or Enter). Without
+  // a date it is booked today; without a Beleg-Nr. it gets the next one.
+  const commitNewRow = async () => {
+    const draft = newDraftRef.current;
+    const filled = Object.values(draft).some((v) => v && String(v).trim());
+    if (!filled) return;
+
+    const entry_date = draft.date ? parseDate(draft.date) : todayIso();
+    if (!entry_date) {
+      toast.error("Ungültiges Datum (z.B. 7.12.26)");
+      return;
+    }
+    const fields = {
+      project_id: project.id,
+      entry_date,
+      receipt_no: draft.receipt_no || nextReceiptNo(),
+    };
+    for (const key of ["description", "counterparty", "category", "account"])
+      if (draft[key]) fields[key] = draft[key];
+    // Einnahme wins if both were typed in (unusual).
+    for (const side of ["out", "in"]) {
+      if (!draft[side]) continue;
+      const update = amountUpdate(side, draft[side]);
+      if (update === undefined) return;
+      if (update) Object.assign(fields, update);
+    }
+    if (draft.note) fields.note = draft.note;
+
+    // Cleared first, so typing on in the empty row starts the next Buchung.
+    resetDraft();
     try {
-      await createEntry({
-        project_id: project.id,
-        entry_date: todayIso(),
-        receipt_no: String(highest + 1),
-      });
+      await createEntry(fields);
     } catch (error) {
       toast.error(error.message);
-    } finally {
-      setAdding(false);
+      resetDraft(draft);
     }
+  };
+
+  const handleNewRowBlur = (e) => {
+    if (e.currentTarget.contains(e.relatedTarget)) return;
+    commitNewRow();
   };
 
   const confirmDelete = async () => {
@@ -493,12 +686,28 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
     }
   };
 
-  const text = (entry, field, label) => (
-    <EditableField
-      value={entry[field]}
+  // Text cell of a Buchung.
+  const textCell = (entry, row, key, label) => (
+    <Cell
+      row={row}
+      col={COLS.indexOf(key)}
+      value={entry[key]}
       label={label}
-      suggestions={suggestions[field]}
-      onSave={(value) => saveEntry(entry.id, { [field]: value })}
+      list={suggestions[key] ? `${listId}-${key}` : undefined}
+      onCommit={(value) => saveEntry(entry.id, { [key]: value || null })}
+    />
+  );
+
+  // Cell of the empty row.
+  const newCell = (key, label, extra = {}) => (
+    <Cell
+      row={NEW_ROW}
+      col={COLS.indexOf(key)}
+      value={newDraft[key] ?? ""}
+      label={`Neue Buchung: ${label}`}
+      list={suggestions[key] ? `${listId}-${key}` : undefined}
+      onCommit={(value) => setDraftField(key, value)}
+      {...extra}
     />
   );
 
@@ -528,8 +737,8 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
             aus {source}
           </span>
         )}
-        <div className="booking-venues-buttons">
-          {!source && (
+        {!source && (
+          <div className="booking-venues-buttons">
             <button
               type="button"
               className="secondary booking-add-button"
@@ -538,24 +747,36 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
               <Trash size={14} strokeWidth={1.5} />
               Projekt löschen
             </button>
-          )}
-          <button
-            type="button"
-            className="secondary booking-add-button"
-            onClick={handleNewEntry}
-            disabled={adding}
-          >
-            <Plus size={14} />
-            Neue Buchung
-          </button>
-        </div>
+          </div>
+        )}
       </div>
+
+      {Object.entries(suggestions).map(([key, values]) => (
+        <datalist key={key} id={`${listId}-${key}`}>
+          {values.map((v) => (
+            <option key={v} value={v} />
+          ))}
+        </datalist>
+      ))}
 
       <div
         className="booking-venues-scroll booking-venues-sticky"
         style={{ "--venues-head-top": `${headTop}px` }}
       >
-        <table className="entry-list-table booking-venues-table ledger-table ledger-journal">
+        <table className="entry-list-table ledger-sheet">
+          <colgroup>
+            <col className="ledger-col-date" />
+            <col className="ledger-col-receipt" />
+            <col className="ledger-col-description" />
+            <col className="ledger-col-counterparty" />
+            <col className="ledger-col-category" />
+            <col className="ledger-col-account" />
+            <col className="ledger-col-amount" />
+            <col className="ledger-col-amount" />
+            <col className="ledger-col-amount" />
+            <col className="ledger-col-note" />
+            <col className="ledger-col-delete" />
+          </colgroup>
           <thead>
             <tr>
               <th>Datum</th>
@@ -573,83 +794,91 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
           </thead>
           <tbody>
             {/* Saldovortrag: what the project starts with. */}
-            <tr className="entry-list-table-row ledger-opening">
-              <td colSpan={8}>Anfangsbestand</td>
-              <td className="ledger-num">
-                <EditableField
-                  value={opening ? opening.toFixed(2) : null}
-                  label="Anfangsbestand"
-                  placeholder={formatMoney(0)}
-                  onSave={saveOpening}
-                >
-                  {formatMoney(opening)}
-                </EditableField>
+            <tr className="ledger-opening">
+              <td colSpan={8} className="ledger-static">
+                Anfangsbestand
               </td>
-              <td colSpan={2} />
+              <td>
+                <Cell
+                  row="opening"
+                  col={8}
+                  numeric
+                  value={opening ? opening.toFixed(2) : ""}
+                  display={formatMoney(opening)}
+                  label="Anfangsbestand"
+                  onCommit={saveOpening}
+                />
+              </td>
+              <td colSpan={2} className="ledger-static" />
             </tr>
-            {runningRows.map(({ entry, saldo }) => {
+
+            {runningRows.map(({ entry, saldo }, row) => {
               const amount = Number(entry.amount);
               const inValue =
-                entry.direction === "in" && amount ? amount.toFixed(2) : null;
+                entry.direction === "in" && amount ? amount.toFixed(2) : "";
               const outValue =
-                entry.direction === "out" && amount ? amount.toFixed(2) : null;
+                entry.direction === "out" && amount ? amount.toFixed(2) : "";
               return (
-                <tr key={entry.id} className="entry-list-table-row">
-                  <td className="ledger-date">
-                    <EditableField
-                      type="date"
-                      value={entry.entry_date}
+                <tr key={entry.id}>
+                  <td>
+                    <Cell
+                      row={row}
+                      col={0}
+                      value={formatDate(entry.entry_date)}
                       label="Datum"
-                      onSave={(iso) =>
-                        iso && saveEntry(entry.id, { entry_date: iso })
-                      }
-                    >
-                      {formatDate(entry.entry_date)}
-                    </EditableField>
+                      onCommit={(text) => saveDate(entry, text)}
+                    />
                   </td>
-                  <td className="ledger-receipt">
-                    {text(entry, "receipt_no", "Beleg-Nr.")}
+                  <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
+                  <td>{textCell(entry, row, "description", "Buchungstext")}</td>
+                  <td>
+                    {textCell(entry, row, "counterparty", "Zahler / Empfänger")}
                   </td>
-                  <td className="ledger-wide">
-                    {text(entry, "description", "Buchungstext")}
-                  </td>
-                  <td>{text(entry, "counterparty", "Zahler / Empfänger")}</td>
-                  <td>{text(entry, "category", "Kategorie")}</td>
-                  <td>{text(entry, "account", "Konto")}</td>
-                  <td className="ledger-num">
-                    <EditableField
+                  <td>{textCell(entry, row, "category", "Kategorie")}</td>
+                  <td>{textCell(entry, row, "account", "Konto")}</td>
+                  <td>
+                    <Cell
+                      row={row}
+                      col={6}
+                      numeric
                       value={inValue}
+                      display={inValue && formatMoney(inValue)}
                       label="Einnahme"
-                      onSave={(v) => saveAmount(entry, "in", v)}
-                    >
-                      {inValue && formatMoney(inValue)}
-                    </EditableField>
+                      onCommit={(text) => saveAmount(entry, "in", text)}
+                    />
                   </td>
-                  <td className="ledger-num">
-                    <EditableField
+                  <td>
+                    <Cell
+                      row={row}
+                      col={7}
+                      numeric
                       value={outValue}
+                      display={outValue && formatMoney(outValue)}
                       label="Ausgabe"
-                      onSave={(v) => saveAmount(entry, "out", v)}
-                    >
-                      {outValue && formatMoney(outValue)}
-                    </EditableField>
+                      onCommit={(text) => saveAmount(entry, "out", text)}
+                    />
                   </td>
                   <td
-                    className={`ledger-num ledger-saldo ${saldo < 0 ? "ledger-negative" : ""}`}
+                    className={`ledger-static ledger-num ledger-saldo ${saldo < 0 ? "ledger-negative" : ""}`}
                   >
                     {formatMoney(saldo)}
                   </td>
-                  <td className="ledger-note">
-                    <EditableField
+                  <td>
+                    <Cell
+                      row={row}
+                      col={9}
                       value={entry.note}
                       label="Notiz"
-                      multiline
-                      onSave={(value) => saveEntry(entry.id, { note: value })}
+                      onCommit={(value) =>
+                        saveEntry(entry.id, { note: value || null })
+                      }
                     />
                   </td>
-                  <td className="booking-shows-delete">
+                  <td className="ledger-static ledger-delete">
+                    {/* Out of the Tab order: Tab goes cell to cell. */}
                     <button
                       type="button"
+                      tabIndex={-1}
                       title="Buchung löschen"
                       aria-label="Buchung löschen"
                       onClick={() => setPendingDelete({ kind: "entry", entry })}
@@ -660,13 +889,37 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
                 </tr>
               );
             })}
-            {own.length === 0 && (
-              <tr className="ledger-empty-row">
-                <td colSpan={11} className="booking-muted">
-                  Noch keine Buchungen. Mit „+ Neue Buchung“ erfassen.
-                </td>
-              </tr>
-            )}
+
+            {/* Always one empty row to type the next Buchung into. */}
+            <tr className="ledger-new-row" onBlur={handleNewRowBlur}>
+              <td>{newCell("date", "Datum", { placeholder: "heute" })}</td>
+              <td>
+                {newCell("receipt_no", "Beleg-Nr.", {
+                  placeholder: nextReceiptNo(),
+                })}
+              </td>
+              <td>
+                {newCell("description", "Buchungstext", {
+                  placeholder: "Neue Buchung…",
+                })}
+              </td>
+              <td>{newCell("counterparty", "Zahler / Empfänger")}</td>
+              <td>{newCell("category", "Kategorie")}</td>
+              <td>{newCell("account", "Konto")}</td>
+              <td>{newCell("in", "Einnahme", { numeric: true })}</td>
+              <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
+              <td className="ledger-static" />
+              <td>
+                <Cell
+                  row={NEW_ROW}
+                  col={9}
+                  value={newDraft.note ?? ""}
+                  label="Neue Buchung: Notiz"
+                  onCommit={(value) => setDraftField("note", value)}
+                />
+              </td>
+              <td className="ledger-static" />
+            </tr>
           </tbody>
           <tfoot>
             <tr className="ledger-foot-total">

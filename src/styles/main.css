@@ -520,7 +520,9 @@ button.switch:disabled {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  margin: 0;
   font-size: 0.875rem;
+  font-weight: 400;
   white-space: nowrap;
   cursor: pointer;
 }
