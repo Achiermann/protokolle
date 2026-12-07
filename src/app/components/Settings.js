@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Palette, UserRound } from "lucide-react";
+import { Building2, CalendarDays, Palette, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
@@ -237,10 +237,15 @@ export default function Settings({ app }) {
         </section>
       )}
 
-      {workspace && <CalendarFeed key={`${workspace.id}-shows`} kind="shows" />}
-      {workspace && <CalendarFeed key={`${workspace.id}-todos`} kind="todos" />}
       {workspace && (
-        <CalendarFeed key={`${workspace.id}-fristen`} kind="fristen" />
+        <section className="settings-section">
+          <SettingsSectionTitle icon={CalendarDays} color={5}>
+            Kalender-Abos
+          </SettingsSectionTitle>
+          <CalendarFeed key={`${workspace.id}-shows`} kind="shows" />
+          <CalendarFeed key={`${workspace.id}-todos`} kind="todos" />
+          <CalendarFeed key={`${workspace.id}-fristen`} kind="fristen" />
+        </section>
       )}
 
       {/* Booking › Mailout sends from this mailbox (admins only). */}

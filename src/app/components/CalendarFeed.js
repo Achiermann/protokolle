@@ -1,27 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import {
-  CalendarDays,
-  CalendarPlus,
-  CalendarCheck,
-  CalendarClock,
-  Copy,
-  RefreshCw,
-} from "lucide-react";
-import SettingsSectionTitle from "./SettingsSectionTitle";
+import { CalendarPlus, Copy, RefreshCw } from "lucide-react";
 import toast from "react-hot-toast";
 
-// Einstellungen › Kalender-Abo: the caller's personal iCal links (served by
-// /api/calendar/<token>.ics), one per kind, each with its own token and
-// scope: this workspace only, or every workspace you belong to.
+// Einstellungen › Kalender-Abos: one of the caller's personal iCal links
+// (served by /api/calendar/<token>.ics), one per kind, each with its own
+// token and scope: this workspace only, or every workspace you belong to.
+// Rendered as a subsection under the shared "Kalender-Abos" title
+// (Settings), with the kind as its subtitle.
 const FEEDS = {
-  shows: { title: "Kalender-Abo Shows", icon: CalendarDays, color: 5 },
-  todos: { title: "Kalender-Abo ToDos", icon: CalendarCheck, color: 6 },
+  shows: { title: "Shows" },
+  todos: { title: "ToDos" },
   fristen: {
-    title: "Kalender-Abo Eingabefristen",
-    icon: CalendarClock,
-    color: 7,
+    title: "Eingabefristen",
     hint: "Eingabefristen der Förderstellen in den Territorien Schweiz des Workspace (bei «Alle Workspaces»: aller deine Workspaces) und der schweizweiten.",
   },
 };
@@ -103,10 +95,8 @@ export default function CalendarFeed({ kind = "shows" }) {
   const webcalUrl = url?.replace(/^https?:/, "webcal:");
 
   return (
-    <section className="settings-section">
-      <SettingsSectionTitle icon={FEEDS[kind].icon} color={FEEDS[kind].color}>
-        {FEEDS[kind].title}
-      </SettingsSectionTitle>
+    <div className="settings-calendar-feed">
+      <h4 className="settings-subsection-title">{FEEDS[kind].title}</h4>
       {url ? (
         <>
           {FEEDS[kind].hint && (
@@ -129,7 +119,7 @@ export default function CalendarFeed({ kind = "shows" }) {
             className="settings-calendar-url"
             value={url}
             readOnly
-            aria-label={`${FEEDS[kind].title} Link`}
+            aria-label={`Kalender-Abo ${FEEDS[kind].title} Link`}
             onFocus={(e) => e.target.select()}
           />
           <div className="settings-calendar-actions">
@@ -155,6 +145,6 @@ export default function CalendarFeed({ kind = "shows" }) {
       ) : (
         <p className="settings-hint">Link wird geladen…</p>
       )}
-    </section>
+    </div>
   );
 }

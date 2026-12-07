@@ -117,7 +117,18 @@
   gap: var(--space-2);
 }
 
-/* Kalender-Abo */
+/* Kalender-Abos: one section, a subsection (subtitle) per feed. */
+.settings-calendar-feed + .settings-calendar-feed {
+  margin-top: var(--space-6);
+}
+
+.settings-subsection-title {
+  font-size: 0.9375rem;
+  font-weight: 500;
+  margin-bottom: var(--space-3);
+  color: var(--color-text);
+}
+
 .settings-hint {
   font-size: 0.875rem;
   color: var(--color-muted);
