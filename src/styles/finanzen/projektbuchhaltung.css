@@ -1,5 +1,7 @@
 /* Finanzen › Projektbuchhaltung: same look as Förderbereiche / Booking ›
-   Venues, black and white. Amounts right-aligned in tabular figures. Both
+   Venues, black and white — all text in the normal colour (open or paid
+   alike); only negative amounts are red. Placeholders of the empty row
+   ("heute", "Neue Buchung…") are the one grey hint. Amounts right-aligned in tabular figures. Both
    the Übersicht tables and the project sheet span the full width. */
 .ledger {
   width: 100%;
@@ -204,17 +206,6 @@
   text-overflow: ellipsis;
 }
 
-/* Saldo: computed, so not editable — slightly muted. */
-.ledger-sheet .ledger-saldo {
-  color: var(--color-muted);
-}
-
-/* Anfangsbestand: the first line of the journal. */
-.ledger-sheet .ledger-opening td.ledger-static {
-  color: var(--color-muted);
-  font-style: italic;
-}
-
 .entry-list-table.ledger-sheet td.ledger-delete {
   padding: 0;
   text-align: center;
@@ -254,26 +245,7 @@
   border-top: 1px solid var(--color-line);
 }
 
-/* Offene Posten (no "Bezahlt am" yet): greyed and italic, so what is still
-   to come stands apart from what was effectively paid. */
-.main-content .ledger-sheet .ledger-open-row input.ledger-cell,
-.ledger-sheet .ledger-open-row td.ledger-static,
-.ledger-table .ledger-open-row td {
-  color: var(--color-muted);
-  font-style: italic;
-}
-
-/* "offen" placeholder of Bezahlt am stays upright. */
-.main-content .ledger-sheet .ledger-open-row input.ledger-cell::placeholder {
-  font-style: normal;
-}
-
 .entry-list-table.ledger-sheet .ledger-foot-strong td {
   font-weight: 600;
   border-top: 1px solid var(--color-border);
-}
-
-.entry-list-table.ledger-sheet .ledger-foot-open td,
-.entry-list-table.ledger-table .ledger-foot-open td {
-  color: var(--color-muted);
 }

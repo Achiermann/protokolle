@@ -384,9 +384,7 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
                 onClick={() => onOpenProject(r.project.id)}
               >
                 <td className="booking-venue-name">{r.project.name}</td>
-                <td className="booking-muted">
-                  {sourceLabel(r.project) || "Finanzen"}
-                </td>
+                <td>{sourceLabel(r.project) || "Finanzen"}</td>
                 <td className="ledger-num">{r.count}</td>
                 <td className="ledger-date">
                   {r.last ? formatDate(r.last) : "—"}
@@ -395,7 +393,7 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
                 {money(r.expense)}
                 {money(r.result)}
                 {money(r.effective, "ledger-strong")}
-                {money(r.openIncome - r.openExpense, "booking-muted")}
+                {money(r.openIncome - r.openExpense)}
                 {money(r.expected)}
                 <td />
               </tr>
@@ -433,9 +431,7 @@ function Overview({ projects, entries, mode, onOpenProject, headTop }) {
               <tbody>
                 {categories.map((c) => (
                   <tr key={c.category} className="entry-list-table-row">
-                    <td className={c.category ? "" : "booking-muted"}>
-                      {c.category || "Ohne Kategorie"}
-                    </td>
+                    <td>{c.category || "Ohne Kategorie"}</td>
                     <td className="ledger-num">{formatMoney(c.income)}</td>
                     <td className="ledger-num">{formatMoney(c.expense)}</td>
                     <td className="ledger-num">
@@ -527,7 +523,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
           {rows.map((e) => (
             <tr
               key={e.id}
-              className={`entry-list-table-row ledger-row-link ${e.paid_on ? "" : "ledger-open-row"}`}
+              className="entry-list-table-row ledger-row-link"
               onClick={() => onOpenProject(e.project_id)}
             >
               <td className="ledger-date">{formatDate(e.entry_date)}</td>
@@ -549,7 +545,7 @@ function SideList({ projects, entries, side, onOpenProject, headTop }) {
               ) : (
                 <>
                   <td className="ledger-num">{formatMoney(e.amount)}</td>
-                  <td className={e.paid_on ? "ledger-date" : "booking-muted"}>
+                  <td className="ledger-date">
                     {e.paid_on ? formatDate(e.paid_on) : "offen"}
                   </td>
                 </>
@@ -1013,7 +1009,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
         </h3>
         {source && (
           <span
-            className="booking-muted ledger-source"
+            className="ledger-source"
             title={`Name und Löschen in ${source}`}
           >
             aus {source}
@@ -1123,10 +1119,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                 const outValue =
                   entry.direction === "out" && amount ? amount.toFixed(2) : "";
                 return (
-                  <tr
-                    key={entry.id}
-                    className={entry.paid_on ? "" : "ledger-open-row"}
-                  >
+                  <tr key={entry.id}>
                     <td>
                       <Cell
                         row={row}
@@ -1179,8 +1172,8 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                         row={row}
                         col={COLS.indexOf("paid_on")}
                         value={entry.paid_on ? formatDate(entry.paid_on) : ""}
+                        display={entry.paid_on ? undefined : "offen"}
                         label="Bezahlt am"
-                        placeholder="offen"
                         onCommit={(text) => savePaidOn(entry, text)}
                       />
                     </td>
@@ -1264,16 +1257,8 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                   "ledger-foot-strong",
                   true,
                 )}
-                {footRow(
-                  "+ offene Einnahmen",
-                  { exp: totals.openIncome },
-                  "ledger-foot-open",
-                )}
-                {footRow(
-                  "− offene Ausgaben",
-                  { exp: -totals.openExpense },
-                  "ledger-foot-open",
-                )}
+                {footRow("+ offene Einnahmen", { exp: totals.openIncome })}
+                {footRow("− offene Ausgaben", { exp: -totals.openExpense })}
                 {footRow(
                   "= Kontostand erwartet",
                   { exp: expected },
@@ -1300,7 +1285,7 @@ function ProjectLedger({ project, entries, mode, headTop, onDeleted }) {
                   )}
                   <td colSpan={4} />
                 </tr>
-                <tr className="ledger-foot ledger-foot-open">
+                <tr className="ledger-foot">
                   <td colSpan={4}>davon offen</td>
                   {footMoney(
                     mode === "in" ? totals.openIncome : totals.openExpense,
