@@ -3,6 +3,8 @@ import { bookingContext, jsonError } from "@/lib/bookingApi";
 
 // GET /api/finance — Finanzen › Projektbuchhaltung of the active workspace:
 // every bookkeeping project and all their Buchungen in one round trip.
+// Projects whose Booking / Timeline source is marked "Nicht in Buchhaltung"
+// are hidden (migration 0053), and so are their Buchungen.
 export async function GET() {
   try {
     const ctx = await bookingContext();
@@ -13,6 +15,7 @@ export async function GET() {
         .from("finance_projects")
         .select("*")
         .eq("workspace_id", ctx.workspaceId)
+        .eq("hidden", false)
         .order("created_at", { ascending: true }),
       ctx.db
         .from("finance_entries")
@@ -24,9 +27,10 @@ export async function GET() {
     if (projects.error) throw projects.error;
     if (entries.error) throw entries.error;
 
+    const visible = new Set(projects.data.map((p) => p.id));
     return NextResponse.json({
       projects: projects.data,
-      entries: entries.data,
+      entries: entries.data.filter((e) => visible.has(e.project_id)),
     });
   } catch (error) {
     return jsonError(

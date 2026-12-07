@@ -5,7 +5,7 @@ const COUNTRY_CODE = /^[A-Z]{2}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // PATCH /api/booking/projects/:id — { name?, territories?, selected_venues?,
-// start_date?, end_date? }
+// start_date?, end_date?, exclude_from_ledger? }
 // (admins only, via RLS). territories: country codes (CH, DE, …), stored
 // sorted and unique. selected_venues: venue ids for Booking › Auswahl.
 export async function PATCH(request, { params }) {
@@ -54,6 +54,14 @@ export async function PATCH(request, { params }) {
         return jsonError(400, "VALIDATION_ERROR", "Ungültiges Datum");
       }
       updates[key] = value;
+    }
+
+    // "Nicht in Buchhaltung" (Finanzen › Projektbuchhaltung).
+    if ("exclude_from_ledger" in body) {
+      if (typeof body.exclude_from_ledger !== "boolean") {
+        return jsonError(400, "VALIDATION_ERROR", "Ungültiger Wert");
+      }
+      updates.exclude_from_ledger = body.exclude_from_ledger;
     }
 
     if (Object.keys(updates).length === 0) {

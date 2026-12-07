@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { bookingContext, jsonError } from "@/lib/bookingApi";
 import { toAmount } from "@/lib/financeApi";
 
+const unlinked = (query) =>
+  query.is("booking_project_id", null).is("timeline_project_id", null);
+
 // PATCH /api/finance/projects/:id — { name?, opening_balance? }
 export async function PATCH(request, { params }) {
   try {
@@ -30,13 +33,14 @@ export async function PATCH(request, { params }) {
       return jsonError(400, "VALIDATION_ERROR", "Nichts zu speichern");
     }
 
-    const { data, error } = await ctx.db
+    let query = ctx.db
       .from("finance_projects")
       .update(updates)
       .eq("id", id)
-      .eq("workspace_id", ctx.workspaceId)
-      .select("*")
-      .maybeSingle();
+      .eq("workspace_id", ctx.workspaceId);
+    // A linked project takes its name from Booking / Timeline.
+    if (updates.name) query = unlinked(query);
+    const { data, error } = await query.select("*").maybeSingle();
     if (error) throw error;
     if (!data) return jsonError(403, "FORBIDDEN", "Keine Berechtigung");
     return NextResponse.json({ item: data });
@@ -50,17 +54,20 @@ export async function PATCH(request, { params }) {
 }
 
 // DELETE /api/finance/projects/:id — the project and all its Buchungen.
+// Only Finanzen-only projects; linked ones go with their Booking / Timeline
+// project.
 export async function DELETE(request, { params }) {
   try {
     const { id } = await params;
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
-    const { data, error } = await ctx.db
-      .from("finance_projects")
-      .delete()
-      .eq("id", id)
-      .eq("workspace_id", ctx.workspaceId)
-      .select("id");
+    const { data, error } = await unlinked(
+      ctx.db
+        .from("finance_projects")
+        .delete()
+        .eq("id", id)
+        .eq("workspace_id", ctx.workspaceId),
+    ).select("id");
     if (error) throw error;
     if (!data?.length) return jsonError(403, "FORBIDDEN", "Keine Berechtigung");
     return new NextResponse(null, { status: 204 });

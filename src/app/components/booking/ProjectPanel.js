@@ -9,8 +9,9 @@ import { countryName, venueCountryCodes } from "@/lib/bookingFields";
 import EditableField from "./EditableField";
 import { formatDate } from "./bookingFormat";
 
-// Intern only: project-level settings below the gig — its name and which
-// non-admin members may open it.
+// Intern only: project-level settings below the gig — its name, whether it
+// is kept out of Finanzen › Projektbuchhaltung, and which non-admin members
+// may open it.
 // Non-admin workspace members who may open this project (admins see all).
 function ProjectAccess({ projectId }) {
   const members = useWorkspacesStore((state) => state.members);
@@ -114,6 +115,14 @@ export default function ProjectPanel({ project }) {
     }
   };
 
+  const handleExcludeFromLedger = async (exclude_from_ledger) => {
+    try {
+      await updateProject(project.id, { exclude_from_ledger });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
   const handleRename = async (name) => {
     if (!name) {
       toast.error("Der Projektname darf nicht leer sein");
@@ -162,6 +171,21 @@ export default function ProjectPanel({ project }) {
             >
               {project.end_date ? formatDate(project.end_date) : null}
             </EditableField>
+          </dd>
+        </div>
+        <div className="booking-fact">
+          <dt>Buchhaltung</dt>
+          <dd>
+            {/* Every project also shows up in Finanzen › Projektbuchhaltung
+                unless this is ticked. */}
+            <label className="ledger-exclude-checkbox">
+              <input
+                type="checkbox"
+                checked={Boolean(project.exclude_from_ledger)}
+                onChange={(e) => handleExcludeFromLedger(e.target.checked)}
+              />
+              Nicht in Buchhaltung
+            </label>
           </dd>
         </div>
         <div className="booking-fact">

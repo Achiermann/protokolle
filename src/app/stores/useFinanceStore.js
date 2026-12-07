@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { isFresh, shareInflight } from "@/lib/shareInflight";
+import { shareInflight } from "@/lib/shareInflight";
 import { pingWorkspaceChange } from "@/db/supabase-browser";
 import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
 import { useAuthStore } from "./useAuthStore";
@@ -43,9 +43,10 @@ export const useFinanceStore = create((set, get) => ({
     }
   },
 
-  // Spinner only on the first ever load; afterwards revalidate silently.
+  // Spinner only on the first ever load; afterwards revalidate silently —
+  // always, since Booking / Timeline projects show up here too (created a
+  // moment ago in another app of this tab).
   ensureFinance: shareInflight(() => {
-    if (isFresh(get().loadedAt)) return undefined;
     if (!get().loaded) {
       const cached = readStoreCache("finance", scope());
       if (cached) set({ ...fromResponse(cached), loaded: true });

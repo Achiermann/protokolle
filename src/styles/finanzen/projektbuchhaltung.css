@@ -144,3 +144,8 @@
   font-size: 0.9375rem;
   border-top: 1px solid var(--color-line);
 }
+
+/* "aus Booking" / "aus Timeline" right after a linked project's name. */
+.ledger-source {
+  font-size: 0.8125rem;
+}

@@ -3,7 +3,8 @@ import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 
 const KINDS = ["tour", "konzertphase", "show", "other"];
 
-// POST /api/booking/projects — { name, kind?, start_date?, end_date? }
+// POST /api/booking/projects — { name, kind?, start_date?, end_date?,
+// exclude_from_ledger? }
 // (admins only, via RLS). kind defaults to "tour". The timeline creates
 // Tour/Konzertphase/Show projects here, with their period.
 export async function POST(request) {
@@ -15,6 +16,8 @@ export async function POST(request) {
     const kind = KINDS.includes(body.kind) ? body.kind : "tour";
     const start_date = body.start_date ?? null;
     const end_date = body.end_date ?? null;
+    // "Nicht in Buchhaltung": keeps it out of Finanzen › Projektbuchhaltung.
+    const exclude_from_ledger = body.exclude_from_ledger === true;
 
     if (!name) {
       return jsonError(400, "VALIDATION_ERROR", "Name fehlt");
@@ -30,7 +33,14 @@ export async function POST(request) {
     const { data, error } = await ctx.db
       .from("booking_projects")
       .insert([
-        { workspace_id: ctx.workspaceId, name, kind, start_date, end_date },
+        {
+          workspace_id: ctx.workspaceId,
+          name,
+          kind,
+          start_date,
+          end_date,
+          exclude_from_ledger,
+        },
       ])
       .select("*")
       .single();

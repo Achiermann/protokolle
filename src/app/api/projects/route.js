@@ -49,7 +49,8 @@ export async function GET() {
   }
 }
 
-// POST /api/projects — create a project (name + start/end date).
+// POST /api/projects — create a project (name + start/end date,
+// exclude_from_ledger?).
 export async function POST(request) {
   try {
     const cookieStore = await cookies();
@@ -99,6 +100,9 @@ export async function POST(request) {
           name: body.name.trim(),
           start_date: body.start_date,
           end_date: body.end_date,
+          // "Nicht in Buchhaltung": keeps it out of Finanzen ›
+          // Projektbuchhaltung.
+          exclude_from_ledger: body.exclude_from_ledger === true,
         },
       ])
       .select("*")

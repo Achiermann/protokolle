@@ -22,6 +22,16 @@ import "../../../styles/finanzen/projektbuchhaltung.css";
 
 const OVERVIEW = "overview";
 
+// Where a project comes from: Booking and Timeline projects show up here by
+// themselves (unless marked "Nicht in Buchhaltung", migration 0053); their
+// name and deletion belong to that app. null = made in Finanzen.
+const sourceLabel = (project) =>
+  project.booking_project_id
+    ? "Booking"
+    : project.timeline_project_id
+      ? "Timeline"
+      : null;
+
 // Offered while typing; whatever the workspace has used joins the list.
 const DEFAULT_CATEGORIES = [
   "Gagen",
@@ -275,6 +285,7 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
           <thead>
             <tr>
               <th>Projekt</th>
+              <th>Herkunft</th>
               <th className="ledger-num">Buchungen</th>
               <th>Letzte Buchung</th>
               <th className="ledger-num">Einnahmen</th>
@@ -292,6 +303,9 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
                 onClick={() => onOpenProject(r.project.id)}
               >
                 <td className="booking-venue-name">{r.project.name}</td>
+                <td className="booking-muted">
+                  {sourceLabel(r.project) || "Finanzen"}
+                </td>
                 <td className="ledger-num">{r.count}</td>
                 <td className="ledger-date">
                   {r.last ? formatDate(r.last) : "—"}
@@ -308,7 +322,7 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
           </tbody>
           <tfoot>
             <tr className="ledger-foot-total">
-              <td colSpan={3}>Total alle Projekte</td>
+              <td colSpan={4}>Total alle Projekte</td>
               <td className="ledger-num">{formatMoney(grand.income)}</td>
               <td className="ledger-num">{formatMoney(grand.expense)}</td>
               <td className="ledger-num">{formatMoney(grand.result)}</td>
@@ -375,6 +389,7 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
       entries.filter((e) => e.project_id === project.id).sort(compareEntries),
     [entries, project.id],
   );
+  const source = sourceLabel(project);
   const opening = Number(project.opening_balance);
   const totals = totalsOf(own);
   const balance = opening + totals.result;
@@ -491,25 +506,39 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
     <>
       <div className="ledger-head">
         <h3 className="ledger-project-name">
-          <EditableField
-            value={project.name}
-            label="Projektname"
-            onSave={(name) =>
-              name
-                ? save(() => updateProject(project.id, { name }))
-                : toast.error("Name darf nicht leer sein")
-            }
-          />
+          {source ? (
+            project.name
+          ) : (
+            <EditableField
+              value={project.name}
+              label="Projektname"
+              onSave={(name) =>
+                name
+                  ? save(() => updateProject(project.id, { name }))
+                  : toast.error("Name darf nicht leer sein")
+              }
+            />
+          )}
         </h3>
-        <div className="booking-venues-buttons">
-          <button
-            type="button"
-            className="secondary booking-add-button"
-            onClick={() => setPendingDelete({ kind: "project" })}
+        {source && (
+          <span
+            className="booking-muted ledger-source"
+            title={`Name und Löschen in ${source}`}
           >
-            <Trash size={14} strokeWidth={1.5} />
-            Projekt löschen
-          </button>
+            aus {source}
+          </span>
+        )}
+        <div className="booking-venues-buttons">
+          {!source && (
+            <button
+              type="button"
+              className="secondary booking-add-button"
+              onClick={() => setPendingDelete({ kind: "project" })}
+            >
+              <Trash size={14} strokeWidth={1.5} />
+              Projekt löschen
+            </button>
+          )}
           <button
             type="button"
             className="secondary booking-add-button"

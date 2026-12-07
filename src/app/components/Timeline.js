@@ -248,6 +248,9 @@ export default function Timeline({ onOpenEntry }) {
   const [projectStart, setProjectStart] = useState("");
   const [projectEnd, setProjectEnd] = useState("");
   const [projectKind, setProjectKind] = useState("sonstige");
+  // "Nicht in Buchhaltung": keeps the project out of Finanzen ›
+  // Projektbuchhaltung (every other project shows up there).
+  const [projectExcludeLedger, setProjectExcludeLedger] = useState(false);
   // Edit popover for a project bar, same shape as editingZiel.
   const [editingProject, setEditingProject] = useState(null);
   const stripRef = useRef(null);
@@ -684,6 +687,7 @@ export default function Timeline({ onOpenEntry }) {
           name: projectName.trim(),
           start_date: projectStart,
           end_date: projectEnd,
+          exclude_from_ledger: projectExcludeLedger,
         });
       } else {
         // Tour / Konzertphase / Show: a booking project, shown in the Booking app.
@@ -691,6 +695,7 @@ export default function Timeline({ onOpenEntry }) {
           kind: projectKind,
           start_date: projectStart,
           end_date: projectEnd,
+          exclude_from_ledger: projectExcludeLedger,
         });
       }
       toast.success("Projekt erstellt");
@@ -723,6 +728,7 @@ export default function Timeline({ onOpenEntry }) {
       name: bar.project.name,
       start_date: bar.project.start_date,
       end_date: bar.project.end_date,
+      exclude_from_ledger: Boolean(bar.project.exclude_from_ledger),
       left: Math.max(
         8,
         Math.min(anchorX - POPOVER_WIDTH / 2, viewportW - POPOVER_WIDTH - 8),
@@ -733,13 +739,19 @@ export default function Timeline({ onOpenEntry }) {
 
   const handleProjectSave = async (e) => {
     e.preventDefault();
-    const { id, source, name, start_date, end_date } = editingProject;
+    const { id, source, name, start_date, end_date, exclude_from_ledger } =
+      editingProject;
     if (!name.trim() || !start_date || !end_date) return;
     if (end_date < start_date) {
       toast.error("Ende liegt vor dem Start");
       return;
     }
-    const updates = { name: name.trim(), start_date, end_date };
+    const updates = {
+      name: name.trim(),
+      start_date,
+      end_date,
+      exclude_from_ledger,
+    };
     try {
       if (source === "booking") await updateBookingProject(id, updates);
       else await updateProject(id, updates);
@@ -953,6 +965,7 @@ export default function Timeline({ onOpenEntry }) {
               setProjectStart("");
               setProjectEnd("");
               setProjectKind("sonstige");
+              setProjectExcludeLedger(false);
               setShowZielForm(false);
               setShowProjectForm((v) => !v);
             }}
@@ -1080,6 +1093,14 @@ export default function Timeline({ onOpenEntry }) {
               min={projectStart}
               onChange={setProjectEnd}
             />
+            <label className="ledger-exclude-checkbox">
+              <input
+                type="checkbox"
+                checked={projectExcludeLedger}
+                onChange={(e) => setProjectExcludeLedger(e.target.checked)}
+              />
+              Nicht in Buchhaltung
+            </label>
             <button
               type="submit"
               className="primary"
@@ -1377,6 +1398,19 @@ export default function Timeline({ onOpenEntry }) {
               }))
             }
           />
+          <label className="ledger-exclude-checkbox">
+            <input
+              type="checkbox"
+              checked={editingProject.exclude_from_ledger}
+              onChange={(e) =>
+                setEditingProject((prev) => ({
+                  ...prev,
+                  exclude_from_ledger: e.target.checked,
+                }))
+              }
+            />
+            Nicht in Buchhaltung
+          </label>
           <div className="timeline-ziel-popover-actions">
             <button
               type="submit"

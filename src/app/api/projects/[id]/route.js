@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 const isIsoDate = (value) =>
   typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
 
-// PATCH /api/projects/:id — update name and/or dates. When only one date is
+// PATCH /api/projects/:id — update name, dates and/or exclude_from_ledger. When only one date is
 // sent, the DB check constraint still guards end ≥ start.
 export async function PATCH(request, { params }) {
   try {
@@ -32,6 +32,20 @@ export async function PATCH(request, { params }) {
         );
       }
       updates.name = body.name.trim();
+    }
+    if ("exclude_from_ledger" in body) {
+      if (typeof body.exclude_from_ledger !== "boolean") {
+        return NextResponse.json(
+          {
+            error: {
+              code: "VALIDATION_ERROR",
+              message: "exclude_from_ledger must be true or false",
+            },
+          },
+          { status: 400 },
+        );
+      }
+      updates.exclude_from_ledger = body.exclude_from_ledger;
     }
     for (const field of ["start_date", "end_date"]) {
       if (!(field in body)) continue;
