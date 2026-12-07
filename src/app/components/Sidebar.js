@@ -217,6 +217,16 @@ export default function Sidebar({
 
         {activeApp === "b" && (
           <nav className="sidebar-nav">
+            {isAdmin && (
+              <button
+                className={`sidebar-button ${activeView === "venues" ? "active" : ""}`}
+                onClick={() => handleViewChange("venues")}
+              >
+                <MapPin size={20} />
+                Venues / Festivals
+              </button>
+            )}
+
             <button
               className={`sidebar-button ${activeView === "projekte" ? "active" : ""}`}
               onClick={() => handleViewChange("projekte")}
@@ -230,16 +240,6 @@ export default function Sidebar({
                 onClick={() => handleViewChange("vergangen")}
               >
                 Vergangen
-              </button>
-            )}
-
-            {isAdmin && (
-              <button
-                className={`sidebar-button ${activeView === "venues" ? "active" : ""}`}
-                onClick={() => handleViewChange("venues")}
-              >
-                <MapPin size={20} />
-                Venues / Festivals
               </button>
             )}
 
