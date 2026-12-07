@@ -6,6 +6,7 @@ import { useEventsStore } from "../stores/useEventsStore";
 import { useProjectsStore } from "../stores/useProjectsStore";
 import { useChangelogStore } from "../stores/useChangelogStore";
 import { useBookingStore } from "../stores/useBookingStore";
+import { useFinanceStore } from "../stores/useFinanceStore";
 import { useDashboardStore } from "../stores/useDashboardStore";
 import {
   getSupabaseBrowserClient,
@@ -50,6 +51,7 @@ export function useRealtimeSync(enabled = true) {
       refetch(useProjectsStore, "fetchProjects");
       refetch(useChangelogStore, "fetchChangelog");
       refetch(useBookingStore, "fetchBooking");
+      refetch(useFinanceStore, "fetchFinance");
       // The Dashboard spans all workspaces; pings come from this one only,
       // the focus refetch below covers the rest.
       const dashboard = useDashboardStore.getState();

@@ -193,6 +193,13 @@ export default function Sidebar({
         {activeApp === "f" && (
           <nav className="sidebar-nav">
             <button
+              className={`sidebar-button ${activeView === "projektbuchhaltung" ? "active" : ""}`}
+              onClick={() => handleViewChange("projektbuchhaltung")}
+            >
+              Projektbuchhaltung
+            </button>
+
+            <button
               className={`sidebar-button ${activeView === "forderbereiche" ? "active" : ""}`}
               onClick={() => handleViewChange("forderbereiche")}
             >

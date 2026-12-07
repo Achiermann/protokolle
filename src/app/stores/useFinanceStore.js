@@ -1,0 +1,123 @@
+import { create } from "zustand";
+import { isFresh, shareInflight } from "@/lib/shareInflight";
+import { pingWorkspaceChange } from "@/db/supabase-browser";
+import { cacheScope, readStoreCache, writeStoreCache } from "@/lib/storeCache";
+import { useAuthStore } from "./useAuthStore";
+
+// Cache scope: the signed-in user × active workspace (see lib/storeCache).
+const scope = () => cacheScope(useAuthStore.getState());
+
+const fromResponse = (data) => ({
+  projects: data.projects || [],
+  entries: data.entries || [],
+});
+
+// Client source of truth for Finanzen › Projektbuchhaltung: the workspace's
+// bookkeeping projects and all their Buchungen, from /api/finance.
+export const useFinanceStore = create((set, get) => ({
+  // *** VARIABLES ***
+  projects: [],
+  entries: [],
+  loaded: false,
+  loadedAt: 0,
+  loading: false,
+  error: null,
+
+  // *** FUNCTIONS/HANDLERS ***
+  fetchFinance: async ({ silent = false } = {}) => {
+    if (!silent) set({ loading: true, error: null });
+    try {
+      const response = await fetch("/api/finance");
+      if (!response.ok) throw new Error("Failed to fetch finance data");
+      const data = await response.json();
+      set({
+        ...fromResponse(data),
+        loaded: true,
+        loadedAt: Date.now(),
+        loading: false,
+      });
+      writeStoreCache("finance", scope(), data);
+    } catch (error) {
+      if (silent) return;
+      set({ error: error.message, loading: false });
+    }
+  },
+
+  // Spinner only on the first ever load; afterwards revalidate silently.
+  ensureFinance: shareInflight(() => {
+    if (isFresh(get().loadedAt)) return undefined;
+    if (!get().loaded) {
+      const cached = readStoreCache("finance", scope());
+      if (cached) set({ ...fromResponse(cached), loaded: true });
+    }
+    return get().fetchFinance({ silent: get().loaded });
+  }),
+
+  createProject: async (name) => {
+    const data = await request("/api/finance/projects", "POST", { name });
+    set((state) => ({ projects: [...state.projects, data.item] }));
+    return data.item;
+  },
+
+  updateProject: (id, updates) => patchRow(set, get, "projects", id, updates),
+
+  deleteProject: async (id) => {
+    await request(`/api/finance/projects/${id}`, "DELETE");
+    set((state) => ({
+      projects: state.projects.filter((p) => p.id !== id),
+      entries: state.entries.filter((e) => e.project_id !== id),
+    }));
+  },
+
+  // fields: { project_id, entry_date, receipt_no, … }
+  createEntry: async (fields) => {
+    const data = await request("/api/finance/entries", "POST", fields);
+    set((state) => ({ entries: [...state.entries, data.item] }));
+    return data.item;
+  },
+
+  updateEntry: (id, updates) => patchRow(set, get, "entries", id, updates),
+
+  deleteEntry: async (id) => {
+    await request(`/api/finance/entries/${id}`, "DELETE");
+    set((state) => ({ entries: state.entries.filter((e) => e.id !== id) }));
+  },
+}));
+
+// Inline edits: applied locally at once, replaced by the server's row on
+// success, rolled back on failure.
+async function patchRow(set, get, key, id, updates) {
+  const previousRow = get()[key].find((row) => row.id === id);
+  const replaceRow = (next) =>
+    set((state) => ({
+      [key]: state[key].map((row) => (row.id === id ? next : row)),
+    }));
+  replaceRow({ ...previousRow, ...updates });
+  try {
+    const data = await request(`/api/finance/${key}/${id}`, "PATCH", updates);
+    replaceRow(data.item);
+    return data.item;
+  } catch (error) {
+    replaceRow(previousRow);
+    throw error;
+  }
+}
+
+async function request(url, method, body) {
+  const response = await fetch(url, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  // Every successful write tells the workspace's other clients to refetch.
+  if (response.status === 204) {
+    pingWorkspaceChange();
+    return null;
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error?.message || "Speichern fehlgeschlagen");
+  }
+  pingWorkspaceChange();
+  return data;
+}

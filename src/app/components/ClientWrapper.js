@@ -56,6 +56,10 @@ const Eingabefristen = dynamic(() => import("./stiftungen/Eingabefristen"), {
   ssr: false,
   loading: viewLoading,
 });
+const Projektbuchhaltung = dynamic(
+  () => import("./finanzen/Projektbuchhaltung"),
+  { ssr: false, loading: viewLoading },
+);
 const BookingProjects = dynamic(() => import("./booking/BookingProjects"), {
   ssr: false,
   loading: viewLoading,
@@ -82,7 +86,7 @@ const Dashboard = dynamic(() => import("./Dashboard"), {
 
 const DEFAULT_VIEW = {
   p: "list",
-  f: "forderbereiche",
+  f: "projektbuchhaltung",
   b: "projekte",
   d: "dashboard",
 };
@@ -265,6 +269,7 @@ export default function ClientWrapper({
         <Dashboard onOpenMessage={handleOpenMessage} />
       )}
 
+      {app === "f" && view === "projektbuchhaltung" && <Projektbuchhaltung />}
       {app === "f" && view === "forderbereiche" && <Forderbereiche />}
       {app === "f" && view === "eingabefristen" && <Eingabefristen />}
 

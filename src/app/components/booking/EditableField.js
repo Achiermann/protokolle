@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import DatePicker from "../DatePicker";
 
 // Click-to-edit value for the Intern sheet.
@@ -8,6 +8,7 @@ import DatePicker from "../DatePicker";
 //   text / number        → single line: Enter saves
 //   multiline            → textarea that grows: ⌘/Ctrl+Enter saves
 // Blur saves too; Escape cancels. Nothing is sent when the value is unchanged.
+// suggestions: optional list offered while typing (single-line text only).
 export default function EditableField({
   value,
   onSave,
@@ -15,6 +16,7 @@ export default function EditableField({
   multiline = false,
   placeholder = "—",
   label,
+  suggestions,
   children,
 }) {
   // *** VARIABLES ***
@@ -23,6 +25,7 @@ export default function EditableField({
   const inputRef = useRef(null);
   // type "date": the shown value the calendar opens under.
   const anchorRef = useRef(null);
+  const listId = useId();
   const asText = value === null || value === undefined ? "" : String(value);
 
   // *** FUNCTIONS/HANDLERS ***
@@ -116,12 +119,23 @@ export default function EditableField({
       onKeyDown: handleKeyDown,
     };
     if (multiline) return <textarea rows={1} {...common} />;
+    const hasList = type !== "number" && suggestions?.length > 0;
     return (
-      <input
-        type={type === "number" ? "number" : "text"}
-        min={type === "number" ? 0 : undefined}
-        {...common}
-      />
+      <>
+        <input
+          type={type === "number" ? "number" : "text"}
+          min={type === "number" ? 0 : undefined}
+          list={hasList ? listId : undefined}
+          {...common}
+        />
+        {hasList && (
+          <datalist id={listId}>
+            {suggestions.map((s) => (
+              <option key={s} value={s} />
+            ))}
+          </datalist>
+        )}
+      </>
     );
   }
 

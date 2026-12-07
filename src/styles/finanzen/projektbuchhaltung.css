@@ -1,0 +1,146 @@
+/* Finanzen › Projektbuchhaltung: same table as Förderbereiche / Booking ›
+   Venues, black and white. Amounts right-aligned in tabular figures. */
+.ledger {
+  width: 100%;
+}
+
+/* Project head: name (click to rename) left, buttons right. */
+.ledger-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.ledger-project-name {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.main-content .ledger-project-name .booking-edit-input {
+  min-width: 12rem;
+  font: inherit;
+  padding: 0 var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+}
+
+.ledger-subtitle {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* A little more air between the rows, as in Förderbereiche. */
+.entry-list-table.ledger-table td {
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+}
+
+.entry-list-table.ledger-table .ledger-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-table .ledger-date {
+  font-variant-numeric: tabular-nums;
+}
+
+.ledger-table .ledger-strong {
+  font-weight: 600;
+}
+
+.ledger-table .ledger-negative {
+  color: var(--color-error);
+}
+
+/* Buchungstext and Notiz may wrap; everything else stays on one line. */
+.entry-list-table.ledger-table .ledger-wide {
+  min-width: 12rem;
+  white-space: normal;
+}
+
+.entry-list-table.ledger-table .ledger-note {
+  min-width: 10rem;
+  max-width: 20rem;
+  white-space: pre-wrap;
+}
+
+/* Empty cells stay clickable but quiet. */
+.ledger-table .booking-editable-empty {
+  color: var(--color-muted);
+}
+
+.ledger-table .booking-editable {
+  display: inline-block;
+  min-width: 2rem;
+}
+
+.ledger-table .ledger-wide > .booking-editable,
+.ledger-table .ledger-note > .booking-editable {
+  display: block;
+}
+
+/* Inline inputs inside the table: no jump in row height. */
+.main-content .ledger-table .booking-edit-input {
+  width: 100%;
+  min-width: 6rem;
+  font: inherit;
+  line-height: inherit;
+  padding: 0 var(--space-1);
+  margin: 0 calc(-1 * var(--space-1));
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+  resize: none;
+  overflow: hidden;
+}
+
+.main-content .ledger-table .ledger-num .booking-edit-input {
+  width: 7rem;
+  text-align: right;
+}
+
+/* Saldo column: computed, so not editable — slightly muted. */
+.ledger-table .ledger-saldo {
+  color: var(--color-muted);
+}
+
+.ledger-table .ledger-saldo.ledger-negative {
+  color: var(--color-error);
+}
+
+/* Anfangsbestand: the first line of the journal. */
+.entry-list-table.ledger-table .ledger-opening td {
+  color: var(--color-muted);
+  font-style: italic;
+}
+
+.entry-list-table.ledger-table .ledger-opening .booking-editable {
+  font-style: normal;
+}
+
+/* Übersicht: whole row opens the project. */
+.ledger-row-link {
+  cursor: pointer;
+}
+
+/* Foot: Total, Ergebnis, Kontostand. */
+.entry-list-table.ledger-table tfoot td {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.entry-list-table.ledger-table .ledger-foot-total td {
+  font-weight: 600;
+  border-top: 1px solid var(--color-border);
+}
+
+.entry-list-table.ledger-table .ledger-foot-balance td {
+  font-weight: 700;
+  font-size: 0.9375rem;
+  border-top: 1px solid var(--color-line);
+}
