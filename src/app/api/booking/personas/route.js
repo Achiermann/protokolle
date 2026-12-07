@@ -1,11 +1,8 @@
 import { NextResponse } from "next/server";
 import { bookingContext, jsonError, pickTextFields } from "@/lib/bookingApi";
 import { PERSONA_TEXT_FIELDS } from "@/lib/bookingFields";
+import { fetchAll } from "@/lib/fetchAll";
 import { validatePersona } from "./validate";
-
-// PostgREST hands out at most 1000 rows per request; the persona list has
-// several thousand, so it is read page by page.
-const PAGE = 1000;
 
 // GET /api/booking/personas — every persona of the workspace (admins only,
 // via RLS; others get an empty list).
@@ -14,19 +11,16 @@ export async function GET() {
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
 
-    const items = [];
-    for (let from = 0; ; from += PAGE) {
-      const { data, error } = await ctx.db
+    // Several thousand: past PostgREST's 1000-row cap, read in pages (at once).
+    const { data, error } = await fetchAll(() =>
+      ctx.db
         .from("booking_personas")
-        .select("*")
+        .select("*", { count: "exact" })
         .eq("workspace_id", ctx.workspaceId)
-        .order("id", { ascending: true })
-        .range(from, from + PAGE - 1);
-      if (error) throw error;
-      items.push(...data);
-      if (data.length < PAGE) break;
-    }
-    return NextResponse.json({ items });
+        .order("id", { ascending: true }),
+    );
+    if (error) throw error;
+    return NextResponse.json({ items: data });
   } catch (error) {
     return jsonError(
       500,

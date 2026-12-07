@@ -1,5 +1,6 @@
 import { mergeVenue } from "@/lib/bookingVenues";
 import { sweepDueEntries } from "@/lib/posteingangSweep";
+import { fetchAll } from "@/lib/fetchAll";
 
 // Server-only loaders for the data a view needs at start. Shared by the API
 // routes (client refetches) and the pages, which render the result straight
@@ -68,12 +69,22 @@ export async function loadBooking(supabase, workspaceId) {
   // they were added to (and those projects' venues).
   const [venues, venueOwn, projects, shows, members, projectVenues, venueTags] =
     await Promise.all([
-      db.from("booking_venues").select("*").order("name", { ascending: true }),
+      // 1100+ venues: past PostgREST's 1000-row cap, so read in pages.
+      fetchAll(() =>
+        db
+          .from("booking_venues")
+          .select("*", { count: "exact" })
+          .order("name", { ascending: true })
+          .order("id", { ascending: true }),
+      ),
       // This workspace's Status / Verlauf / Notizen / Relevant / Tags.
-      db
-        .from("booking_venue_workspace")
-        .select("*")
-        .eq("workspace_id", workspaceId),
+      fetchAll(() =>
+        db
+          .from("booking_venue_workspace")
+          .select("*", { count: "exact" })
+          .eq("workspace_id", workspaceId)
+          .order("venue_id", { ascending: true }),
+      ),
       db
         .from("booking_projects")
         .select("*")
