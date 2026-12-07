@@ -93,14 +93,22 @@
 }
 
 /* All the same size: as wide as the longest label ("Appenzell I.Rh."),
-   a bit taller than the other toggles. */
+   a touch taller than the other toggles. */
 .settings-territory-options .member-toggle {
   flex-shrink: 0;
   width: 8.5rem;
-  height: 2.5rem;
+  height: 2.125rem;
   padding: 0 var(--space-2);
   white-space: nowrap;
   text-align: center;
+}
+
+/* Picked: grey instead of the usual black fill. */
+.settings-territory-options .member-toggle-selected,
+.settings-territory-options .member-toggle-selected:hover {
+  background-color: var(--btn-bg-hover);
+  border-color: var(--btn-bg-hover);
+  color: var(--color-text);
 }
 
 .settings-backup-button {
