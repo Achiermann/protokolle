@@ -120,7 +120,10 @@ export default function Eingabefristen() {
     const fits = fittingProjects(row, projects, today);
     return (
       <tr key={row.id} className="entry-list-table-row">
-        <td className="eingabefristen-frist">
+        <td
+          className="eingabefristen-frist"
+          title={row.date ? undefined : row.eingabe || undefined}
+        >
           {row.date ? formatDate(row.date) : row.eingabe || "laufend"}
         </td>
         <td className="booking-venue-name">{row.förderstelle || "—"}</td>

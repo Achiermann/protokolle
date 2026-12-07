@@ -24,8 +24,20 @@
   font-size: 0.9375rem;
 }
 
+/* Eingabefrist column just wide enough for a date (and a little air);
+   the lead times of the open ones ("laufend") end in "…" when longer —
+   the full text is in the cell's title. */
+.entry-list-table.eingabefristen-table th:first-child,
+.entry-list-table.eingabefristen-table .eingabefristen-frist {
+  width: 8rem;
+  max-width: 8rem;
+}
+
 .eingabefristen-table .eingabefristen-frist {
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* A little more air between the rows than the shared table (0.375rem);
