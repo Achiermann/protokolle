@@ -10,6 +10,7 @@ const scope = () => cacheScope(useAuthStore.getState());
 const fromResponse = (data) => ({
   projects: data.projects || [],
   entries: data.entries || [],
+  currency: data.currency || "CHF",
 });
 
 // Client source of truth for Finanzen › Projektbuchhaltung: the workspace's
@@ -18,6 +19,8 @@ export const useFinanceStore = create((set, get) => ({
   // *** VARIABLES ***
   projects: [],
   entries: [],
+  // Übersicht's display currency (the workspace's; projects have their own).
+  currency: "CHF",
   loaded: false,
   loadedAt: 0,
   loading: false,
@@ -68,6 +71,17 @@ export const useFinanceStore = create((set, get) => ({
     }
     set({ rates: data.rates, ratesDate: data.date, ratesAt: Date.now() });
   }),
+
+  setOverviewCurrency: async (currency) => {
+    const before = get().currency;
+    set({ currency });
+    try {
+      await request("/api/finance/settings", "PATCH", { currency });
+    } catch (error) {
+      set({ currency: before });
+      throw error;
+    }
+  },
 
   createProject: async (name) => {
     const data = await request("/api/finance/projects", "POST", { name });

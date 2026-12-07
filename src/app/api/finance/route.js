@@ -10,7 +10,7 @@ export async function GET() {
     const ctx = await bookingContext();
     if (ctx.error) return ctx.error;
 
-    const [projects, entries] = await Promise.all([
+    const [projects, entries, settings] = await Promise.all([
       ctx.db
         .from("finance_projects")
         .select("*")
@@ -23,14 +23,22 @@ export async function GET() {
         .eq("workspace_id", ctx.workspaceId)
         .order("entry_date", { ascending: true })
         .order("created_at", { ascending: true }),
+      // Übersicht's currency (migration 0058); no row = CHF.
+      ctx.db
+        .from("finance_settings")
+        .select("currency")
+        .eq("workspace_id", ctx.workspaceId)
+        .maybeSingle(),
     ]);
     if (projects.error) throw projects.error;
     if (entries.error) throw entries.error;
+    if (settings.error) throw settings.error;
 
     const visible = new Set(projects.data.map((p) => p.id));
     return NextResponse.json({
       projects: projects.data,
       entries: entries.data.filter((e) => visible.has(e.project_id)),
+      currency: settings.data?.currency || "CHF",
     });
   } catch (error) {
     return jsonError(

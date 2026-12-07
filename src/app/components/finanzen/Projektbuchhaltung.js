@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import toast from "react-hot-toast";
-import { Plus, Trash } from "lucide-react";
+import { Plus, Settings, Trash } from "lucide-react";
 import { useFinanceStore } from "../../stores/useFinanceStore";
 import EditableField from "../booking/EditableField";
 import ConfirmDialog from "../ConfirmDialog";
@@ -10,7 +10,11 @@ import { formatDate } from "../booking/bookingFormat";
 import DateInput from "../DateInput";
 import { useProjectsStore } from "../../stores/useProjectsStore";
 import { useBookingStore } from "../../stores/useBookingStore";
-import { PROJECT_KINDS, createProjectOfKind } from "@/lib/projectKinds";
+import {
+  PROJECT_KINDS,
+  createProjectOfKind,
+  projectKindLabel,
+} from "@/lib/projectKinds";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 import "../../../styles/finanzen/projektbuchhaltung.css";
@@ -70,6 +74,43 @@ const formatMoney = (n) => money.format(Number(n) || 0);
 // Display currencies (migration 0056). Amounts are stored in CHF; a project
 // shows them converted at the day's rate and converts typed-in ones back.
 const CURRENCIES = ["CHF", "EUR", "GBP", "USD"];
+
+// The wanted currency → how to show it. Until the rate has arrived (or if it
+// cannot be had) everything stays in CHF, so nothing is ever shown or saved
+// at a wrong rate.
+function useLedgerCurrency(wanted = "CHF") {
+  const rates = useFinanceStore((s) => s.rates);
+  const ensureRates = useFinanceStore((s) => s.ensureRates);
+  useEffect(() => {
+    if (wanted === "CHF") return;
+    ensureRates().catch((error) => toast.error(error.message));
+  }, [wanted, ensureRates]);
+  const rate = wanted === "CHF" ? 1 : rates?.[wanted] || null;
+  const factor = rate || 1;
+  return {
+    currency: rate ? wanted : "CHF",
+    toView: (chf) => Number(chf) * factor,
+    toChf: (value) => Math.round((value / factor) * 100) / 100,
+  };
+}
+
+function CurrencyPicker({ value, onChange }) {
+  return (
+    <select
+      className="ledger-currency"
+      value={value}
+      aria-label="Währung"
+      title="Währung der Anzeige (gespeichert wird in CHF)"
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {CURRENCIES.map((c) => (
+        <option key={c} value={c}>
+          {c}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 // "1'234.50", "1’234,5", "CHF 80", "€ 80" → 1234.5 / 80; "" → null;
 // junk → NaN.
@@ -345,6 +386,10 @@ export default function Projektbuchhaltung() {
 // Every project with its totals, then the Offene Auslagen and Offene
 // Posten across all projects.
 function Overview({ projects, entries, onOpenProject, headTop }) {
+  // The workspace's Übersicht currency (migration 0058).
+  const wanted = useFinanceStore((s) => s.currency);
+  const setOverviewCurrency = useFinanceStore((s) => s.setOverviewCurrency);
+  const { currency, toView } = useLedgerCurrency(wanted);
   const rows = useMemo(
     () =>
       projects.map((p) => {
@@ -406,12 +451,26 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
 
   const money = (n, cls = "") => (
     <td className={`ledger-num ${cls} ${n < 0 ? "ledger-negative" : ""}`}>
-      {formatMoney(n)}
+      {formatMoney(toView(n))}
     </td>
   );
 
   return (
     <>
+      <div className="ledger-head">
+        <h3 className="ledger-project-name">Übersicht</h3>
+        <div className="booking-venues-buttons">
+          <CurrencyPicker
+            value={wanted}
+            onChange={(c) =>
+              setOverviewCurrency(c).catch((error) =>
+                toast.error(error.message),
+              )
+            }
+          />
+        </div>
+      </div>
+
       <div
         className="booking-venues-scroll booking-venues-sticky"
         style={{ "--venues-head-top": `${headTop}px` }}
@@ -475,8 +534,9 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
         </table>
       </div>
 
+      {/* Grey box: sets the Auslagen apart from the rest. */}
       {owed.length > 0 && (
-        <>
+        <section className="ledger-owed">
           <h3 className="ledger-subtitle">Offene Auslagen</h3>
           <div className="booking-venues-scroll">
             <table className="entry-list-table booking-venues-table ledger-table">
@@ -493,7 +553,9 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
                   <tr key={o.person} className="entry-list-table-row">
                     <td className="booking-venue-name">{o.person}</td>
                     <td className="ledger-num">{o.count}</td>
-                    <td className="ledger-num">{formatMoney(o.amount)}</td>
+                    <td className="ledger-num">
+                      {formatMoney(toView(o.amount))}
+                    </td>
                     <td />
                   </tr>
                 ))}
@@ -502,21 +564,25 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
                 <tr className="ledger-foot-total">
                   <td colSpan={2}>Total</td>
                   <td className="ledger-num">
-                    CHF{" "}
-                    {formatMoney(owed.reduce((sum, o) => sum + o.amount, 0))}
+                    {currency}{" "}
+                    {formatMoney(
+                      toView(owed.reduce((sum, o) => sum + o.amount, 0)),
+                    )}
                   </td>
                   <td />
                 </tr>
               </tfoot>
             </table>
           </div>
-        </>
+        </section>
       )}
 
       <OpenItems
         projects={projects}
         entries={entries}
         onOpenProject={onOpenProject}
+        currency={currency}
+        toView={toView}
       />
     </>
   );
@@ -525,7 +591,7 @@ function Overview({ projects, entries, onOpenProject, headTop }) {
 // Übersicht › Offene Posten: every Buchung not yet paid ("Bezahlt am"
 // empty) across all projects — money still to come in or go out, oldest
 // first; a click opens its project.
-function OpenItems({ projects, entries, onOpenProject }) {
+function OpenItems({ projects, entries, onOpenProject, currency, toView }) {
   const projectById = useMemo(
     () => new Map(projects.map((p) => [p.id, p])),
     [projects],
@@ -575,10 +641,10 @@ function OpenItems({ projects, entries, onOpenProject }) {
                 <td>{e.description || "—"}</td>
                 <td>{e.counterparty || "—"}</td>
                 <td className="ledger-num">
-                  {e.direction === "in" ? formatMoney(e.amount) : ""}
+                  {e.direction === "in" ? formatMoney(toView(e.amount)) : ""}
                 </td>
                 <td className="ledger-num">
-                  {e.direction === "out" ? formatMoney(e.amount) : ""}
+                  {e.direction === "out" ? formatMoney(toView(e.amount)) : ""}
                 </td>
                 <td>{(e.direction === "out" && e.advanced_by) || ""}</td>
                 <td>{e.receipt_no || "—"}</td>
@@ -589,8 +655,12 @@ function OpenItems({ projects, entries, onOpenProject }) {
           <tfoot>
             <tr className="ledger-foot-total">
               <td colSpan={4}>Total offen</td>
-              <td className="ledger-num">{formatMoney(totals.income)}</td>
-              <td className="ledger-num">{formatMoney(totals.expense)}</td>
+              <td className="ledger-num">
+                {formatMoney(toView(totals.income))}
+              </td>
+              <td className="ledger-num">
+                {formatMoney(toView(totals.expense))}
+              </td>
               <td colSpan={3} />
             </tr>
             <tr className="ledger-foot ledger-foot-balance">
@@ -599,7 +669,7 @@ function OpenItems({ projects, entries, onOpenProject }) {
                 colSpan={2}
                 className={`ledger-num ${totals.result < 0 ? "ledger-negative" : ""}`}
               >
-                CHF {formatMoney(totals.result)}
+                {currency} {formatMoney(toView(totals.result))}
               </td>
               <td colSpan={3} />
             </tr>
@@ -751,22 +821,10 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
   const createEntry = useFinanceStore((s) => s.createEntry);
   const updateEntry = useFinanceStore((s) => s.updateEntry);
   const deleteEntry = useFinanceStore((s) => s.deleteEntry);
-  const rates = useFinanceStore((s) => s.rates);
-  const ensureRates = useFinanceStore((s) => s.ensureRates);
-
-  // Währung: until the rate has arrived (or if it cannot be had) the ledger
-  // stays in CHF, so nothing is ever shown or saved at a wrong rate.
   const wanted = project.currency || "CHF";
-  const rate = wanted === "CHF" ? 1 : rates?.[wanted] || null;
-  const currency = rate ? wanted : "CHF";
-  const factor = rate || 1;
-  const toView = (chf) => Number(chf) * factor;
-  const toChf = (value) => Math.round((value / factor) * 100) / 100;
-
-  useEffect(() => {
-    if (wanted === "CHF") return;
-    ensureRates().catch((error) => toast.error(error.message));
-  }, [wanted, ensureRates]);
+  const { currency, toView, toChf } = useLedgerCurrency(wanted);
+  // Zahnrad: the project's settings instead of the journal.
+  const [showSettings, setShowSettings] = useState(false);
 
   // "Projekt löschen" asks first (ConfirmDialog); a Buchung goes at once.
   const [confirmProjectDelete, setConfirmProjectDelete] = useState(false);
@@ -1041,23 +1099,22 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
           </span>
         )}
         <div className="booking-venues-buttons">
-          <select
-            className="ledger-currency"
+          <CurrencyPicker
             value={wanted}
-            aria-label="Währung"
-            title="Währung der Anzeige (gespeichert wird in CHF)"
-            onChange={(e) =>
-              save(() =>
-                updateProject(project.id, { currency: e.target.value }),
-              )
+            onChange={(c) =>
+              save(() => updateProject(project.id, { currency: c }))
             }
+          />
+          <button
+            type="button"
+            className={`ledger-settings-button ${showSettings ? "active" : ""}`}
+            aria-pressed={showSettings}
+            title="Projekteinstellungen"
+            aria-label="Projekteinstellungen"
+            onClick={() => setShowSettings((v) => !v)}
           >
-            {CURRENCIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
+            <Settings size={16} strokeWidth={1.5} />
+          </button>
           {!source && (
             <button
               type="button"
@@ -1071,237 +1128,256 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
         </div>
       </div>
 
-      {Object.entries(suggestions).map(([key, values]) => (
-        <datalist key={key} id={`${listId}-${key}`}>
-          {values.map((v) => (
-            <option key={v} value={v} />
+      {showSettings && <ProjectSettings project={project} />}
+
+      {!showSettings && (
+        <>
+          {Object.entries(suggestions).map(([key, values]) => (
+            <datalist key={key} id={`${listId}-${key}`}>
+              {values.map((v) => (
+                <option key={v} value={v} />
+              ))}
+            </datalist>
           ))}
-        </datalist>
-      ))}
 
-      <div
-        className="booking-venues-scroll booking-venues-sticky"
-        style={{ "--venues-head-top": `${headTop}px` }}
-      >
-        <table className="entry-list-table ledger-sheet">
-          <colgroup>
-            <col className="ledger-col-date" />
-            <col className="ledger-col-description" />
-            <col className="ledger-col-counterparty" />
-            <col className="ledger-col-category" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-advanced" />
-            <col className="ledger-col-date" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-amount" />
-            <col className="ledger-col-receipt" />
-            <col className="ledger-col-note" />
-            <col className="ledger-col-delete" />
-          </colgroup>
-          <thead>
-            <tr>
-              <th>Datum</th>
-              <th>Buchungstext</th>
-              <th>Zahler / Empfänger</th>
-              <th>Kategorie</th>
-              <th className="ledger-num">Ein ({currency})</th>
-              <th className="ledger-num">Aus ({currency})</th>
-              <th title="Wer die Ausgabe privat bezahlt hat und vom Projekt zurückbekommt">
-                Ausgelegt
-              </th>
-              <th title="Wann das Geld effektiv erhalten / ausbezahlt wurde (bei Auslagen: zurückbezahlt); leer = noch offen">
-                Bezahlt
-              </th>
-              <th
-                className="ledger-num"
-                title="Saldo Ist: nur bezahlte Buchungen"
-              >
-                Ist
-              </th>
-              <th
-                className="ledger-num"
-                title="Saldo Soll: alle Buchungen, auch offene"
-              >
-                Soll
-              </th>
-              <th>Beleg</th>
-              <th>Notiz</th>
-              <th aria-hidden="true" />
-            </tr>
-          </thead>
-          <tbody>
-            {/* Saldovortrag: what the project starts with. */}
-            <tr className="ledger-opening">
-              <td colSpan={8} className="ledger-static">
-                Anfangsbestand
-              </td>
-              <td>
-                <Cell
-                  row="opening"
-                  col={COLS.length}
-                  numeric
-                  value={opening ? toView(opening).toFixed(2) : ""}
-                  display={formatMoney(toView(opening))}
-                  label="Anfangsbestand"
-                  onCommit={saveOpening}
-                />
-              </td>
-              <td className="ledger-static ledger-num ledger-saldo">
-                {formatMoney(toView(opening))}
-              </td>
-              <td colSpan={3} className="ledger-static" />
-            </tr>
+          <div
+            className="booking-venues-scroll booking-venues-sticky"
+            style={{ "--venues-head-top": `${headTop}px` }}
+          >
+            <table className="entry-list-table ledger-sheet">
+              <colgroup>
+                <col className="ledger-col-date" />
+                <col className="ledger-col-description" />
+                <col className="ledger-col-counterparty" />
+                <col className="ledger-col-category" />
+                <col className="ledger-col-amount" />
+                <col className="ledger-col-amount" />
+                <col className="ledger-col-advanced" />
+                <col className="ledger-col-date" />
+                <col className="ledger-col-amount" />
+                <col className="ledger-col-amount" />
+                <col className="ledger-col-receipt" />
+                <col className="ledger-col-note" />
+                <col className="ledger-col-delete" />
+              </colgroup>
+              <thead>
+                <tr>
+                  <th>Datum</th>
+                  <th>Buchungstext</th>
+                  <th>Zahler / Empfänger</th>
+                  <th>Kategorie</th>
+                  <th className="ledger-num">Ein ({currency})</th>
+                  <th className="ledger-num">Aus ({currency})</th>
+                  <th title="Wer die Ausgabe privat bezahlt hat und vom Projekt zurückbekommt">
+                    Ausgelegt
+                  </th>
+                  <th title="Wann das Geld effektiv erhalten / ausbezahlt wurde (bei Auslagen: zurückbezahlt); leer = noch offen">
+                    Bezahlt
+                  </th>
+                  <th
+                    className="ledger-num"
+                    title="Saldo Ist: nur bezahlte Buchungen"
+                  >
+                    Ist
+                  </th>
+                  <th
+                    className="ledger-num"
+                    title="Saldo Soll: alle Buchungen, auch offene"
+                  >
+                    Soll
+                  </th>
+                  <th>Beleg</th>
+                  <th>Notiz</th>
+                  <th aria-hidden="true" />
+                </tr>
+              </thead>
+              <tbody>
+                {/* Saldovortrag: what the project starts with. */}
+                <tr className="ledger-opening">
+                  <td colSpan={8} className="ledger-static">
+                    Anfangsbestand
+                  </td>
+                  <td>
+                    <Cell
+                      row="opening"
+                      col={COLS.length}
+                      numeric
+                      value={opening ? toView(opening).toFixed(2) : ""}
+                      display={formatMoney(toView(opening))}
+                      label="Anfangsbestand"
+                      onCommit={saveOpening}
+                    />
+                  </td>
+                  <td className="ledger-static ledger-num ledger-saldo">
+                    {formatMoney(toView(opening))}
+                  </td>
+                  <td colSpan={3} className="ledger-static" />
+                </tr>
 
-            {runningRows.map(
-              ({ entry, effective: eff, expected: exp }, row) => {
-                const amount = toView(entry.amount);
-                const inValue =
-                  entry.direction === "in" && amount ? amount.toFixed(2) : "";
-                const outValue =
-                  entry.direction === "out" && amount ? amount.toFixed(2) : "";
-                return (
-                  <tr key={entry.id}>
-                    <td>
-                      <Cell
-                        row={row}
-                        col={COLS.indexOf("date")}
-                        value={formatDate(entry.entry_date)}
-                        label="Datum"
-                        onCommit={(text) => saveDate(entry, text)}
-                      />
-                    </td>
-                    <td>
-                      {textCell(entry, row, "description", "Buchungstext")}
-                    </td>
-                    <td>
-                      {textCell(
-                        entry,
-                        row,
-                        "counterparty",
-                        "Zahler / Empfänger",
-                      )}
-                    </td>
-                    <td>{textCell(entry, row, "category", "Kategorie")}</td>
-                    <td>
-                      <Cell
-                        row={row}
-                        col={COLS.indexOf("in")}
-                        numeric
-                        value={inValue}
-                        display={inValue && formatMoney(inValue)}
-                        label="Einnahme"
-                        onCommit={(text) => saveAmount(entry, "in", text)}
-                      />
-                    </td>
-                    <td>
-                      <Cell
-                        row={row}
-                        col={COLS.indexOf("out")}
-                        numeric
-                        value={outValue}
-                        display={outValue && formatMoney(outValue)}
-                        label="Ausgabe"
-                        onCommit={(text) => saveAmount(entry, "out", text)}
-                      />
-                    </td>
-                    <td>
-                      {entry.direction === "out" &&
-                        textCell(entry, row, "advanced_by", "Ausgelegt von")}
-                    </td>
-                    <td>
-                      <Cell
-                        row={row}
-                        col={COLS.indexOf("paid_on")}
-                        value={entry.paid_on ? formatDate(entry.paid_on) : ""}
-                        display={entry.paid_on ? undefined : "offen"}
-                        label="Bezahlt am"
-                        onCommit={(text) => savePaidOn(entry, text)}
-                      />
-                    </td>
-                    <td
-                      className={`ledger-static ledger-num ledger-saldo ${eff < 0 ? "ledger-negative" : ""}`}
-                    >
-                      {formatMoney(toView(eff))}
-                    </td>
-                    <td
-                      className={`ledger-static ledger-num ledger-saldo ${exp < 0 ? "ledger-negative" : ""}`}
-                    >
-                      {formatMoney(toView(exp))}
-                    </td>
-                    <td>{textCell(entry, row, "receipt_no", "Beleg-Nr.")}</td>
-                    <td>{textCell(entry, row, "note", "Notiz")}</td>
-                    <td className="ledger-static ledger-delete">
-                      {/* Out of the Tab order: Tab goes cell to cell. */}
-                      <button
-                        type="button"
-                        tabIndex={-1}
-                        title="Buchung löschen"
-                        aria-label="Buchung löschen"
-                        onClick={() => handleDeleteEntry(entry.id)}
-                      >
-                        <Trash size={15} strokeWidth={1.5} />
-                      </button>
-                    </td>
-                  </tr>
-                );
-              },
-            )}
+                {runningRows.map(
+                  ({ entry, effective: eff, expected: exp }, row) => {
+                    const amount = toView(entry.amount);
+                    const inValue =
+                      entry.direction === "in" && amount
+                        ? amount.toFixed(2)
+                        : "";
+                    const outValue =
+                      entry.direction === "out" && amount
+                        ? amount.toFixed(2)
+                        : "";
+                    return (
+                      <tr key={entry.id}>
+                        <td>
+                          <Cell
+                            row={row}
+                            col={COLS.indexOf("date")}
+                            value={formatDate(entry.entry_date)}
+                            label="Datum"
+                            onCommit={(text) => saveDate(entry, text)}
+                          />
+                        </td>
+                        <td>
+                          {textCell(entry, row, "description", "Buchungstext")}
+                        </td>
+                        <td>
+                          {textCell(
+                            entry,
+                            row,
+                            "counterparty",
+                            "Zahler / Empfänger",
+                          )}
+                        </td>
+                        <td>{textCell(entry, row, "category", "Kategorie")}</td>
+                        <td>
+                          <Cell
+                            row={row}
+                            col={COLS.indexOf("in")}
+                            numeric
+                            value={inValue}
+                            display={inValue && formatMoney(inValue)}
+                            label="Einnahme"
+                            onCommit={(text) => saveAmount(entry, "in", text)}
+                          />
+                        </td>
+                        <td>
+                          <Cell
+                            row={row}
+                            col={COLS.indexOf("out")}
+                            numeric
+                            value={outValue}
+                            display={outValue && formatMoney(outValue)}
+                            label="Ausgabe"
+                            onCommit={(text) => saveAmount(entry, "out", text)}
+                          />
+                        </td>
+                        <td>
+                          {entry.direction === "out" &&
+                            textCell(
+                              entry,
+                              row,
+                              "advanced_by",
+                              "Ausgelegt von",
+                            )}
+                        </td>
+                        <td>
+                          <Cell
+                            row={row}
+                            col={COLS.indexOf("paid_on")}
+                            value={
+                              entry.paid_on ? formatDate(entry.paid_on) : ""
+                            }
+                            display={entry.paid_on ? undefined : "offen"}
+                            label="Bezahlt am"
+                            onCommit={(text) => savePaidOn(entry, text)}
+                          />
+                        </td>
+                        <td
+                          className={`ledger-static ledger-num ledger-saldo ${eff < 0 ? "ledger-negative" : ""}`}
+                        >
+                          {formatMoney(toView(eff))}
+                        </td>
+                        <td
+                          className={`ledger-static ledger-num ledger-saldo ${exp < 0 ? "ledger-negative" : ""}`}
+                        >
+                          {formatMoney(toView(exp))}
+                        </td>
+                        <td>
+                          {textCell(entry, row, "receipt_no", "Beleg-Nr.")}
+                        </td>
+                        <td>{textCell(entry, row, "note", "Notiz")}</td>
+                        <td className="ledger-static ledger-delete">
+                          {/* Out of the Tab order: Tab goes cell to cell. */}
+                          <button
+                            type="button"
+                            tabIndex={-1}
+                            title="Buchung löschen"
+                            aria-label="Buchung löschen"
+                            onClick={() => handleDeleteEntry(entry.id)}
+                          >
+                            <Trash size={15} strokeWidth={1.5} />
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  },
+                )}
 
-            {/* Always one empty row to type the next Buchung into. */}
-            <tr className="ledger-new-row" onBlur={handleNewRowBlur}>
-              <td>{newCell("date", "Datum", { placeholder: "heute" })}</td>
-              <td>
-                {newCell("description", "Buchungstext", {
-                  placeholder: "Neue Buchung…",
+                {/* Always one empty row to type the next Buchung into. */}
+                <tr className="ledger-new-row" onBlur={handleNewRowBlur}>
+                  <td>{newCell("date", "Datum", { placeholder: "heute" })}</td>
+                  <td>
+                    {newCell("description", "Buchungstext", {
+                      placeholder: "Neue Buchung…",
+                    })}
+                  </td>
+                  <td>{newCell("counterparty", "Zahler / Empfänger")}</td>
+                  <td>{newCell("category", "Kategorie")}</td>
+                  <td>{newCell("in", "Einnahme", { numeric: true })}</td>
+                  <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
+                  <td>{newCell("advanced_by", "Ausgelegt von")}</td>
+                  <td>
+                    {newCell("paid_on", "Bezahlt am", { placeholder: "offen" })}
+                  </td>
+                  <td className="ledger-static" />
+                  <td className="ledger-static" />
+                  <td>
+                    {newCell("receipt_no", "Beleg-Nr.", {
+                      placeholder: nextReceiptNo(),
+                    })}
+                  </td>
+                  <td>{newCell("note", "Notiz")}</td>
+                  <td className="ledger-static" />
+                </tr>
+              </tbody>
+              <tfoot>
+                <tr className="ledger-foot-total">
+                  <td colSpan={4}>Total</td>
+                  {footMoney(totals.income)}
+                  {footMoney(totals.expense)}
+                  <td colSpan={7} />
+                </tr>
+                {footRow("Ergebnis (Einnahmen − Ausgaben)", {
+                  exp: totals.result,
                 })}
-              </td>
-              <td>{newCell("counterparty", "Zahler / Empfänger")}</td>
-              <td>{newCell("category", "Kategorie")}</td>
-              <td>{newCell("in", "Einnahme", { numeric: true })}</td>
-              <td>{newCell("out", "Ausgabe", { numeric: true })}</td>
-              <td>{newCell("advanced_by", "Ausgelegt von")}</td>
-              <td>
-                {newCell("paid_on", "Bezahlt am", { placeholder: "offen" })}
-              </td>
-              <td className="ledger-static" />
-              <td className="ledger-static" />
-              <td>
-                {newCell("receipt_no", "Beleg-Nr.", {
-                  placeholder: nextReceiptNo(),
-                })}
-              </td>
-              <td>{newCell("note", "Notiz")}</td>
-              <td className="ledger-static" />
-            </tr>
-          </tbody>
-          <tfoot>
-            <tr className="ledger-foot-total">
-              <td colSpan={4}>Total</td>
-              {footMoney(totals.income)}
-              {footMoney(totals.expense)}
-              <td colSpan={7} />
-            </tr>
-            {footRow("Ergebnis (Einnahmen − Ausgaben)", {
-              exp: totals.result,
-            })}
-            {footRow(
-              "Kontostand Ist (bezahlt)",
-              { eff: effective },
-              "ledger-foot-strong",
-              true,
-            )}
-            {footRow("offene Einnahmen", { exp: totals.openIncome })}
-            {footRow("offene Ausgaben", { exp: -totals.openExpense })}
-            {footRow(
-              "Kontostand erwartet",
-              { exp: expected },
-              "ledger-foot-balance",
-              true,
-            )}
-          </tfoot>
-        </table>
-      </div>
+                {footRow(
+                  "Kontostand Ist (bezahlt)",
+                  { eff: effective },
+                  "ledger-foot-strong",
+                  true,
+                )}
+                {footRow("offene Einnahmen", { exp: totals.openIncome })}
+                {footRow("offene Ausgaben", { exp: -totals.openExpense })}
+                {footRow(
+                  "Kontostand erwartet",
+                  { exp: expected },
+                  "ledger-foot-balance",
+                  true,
+                )}
+              </tfoot>
+            </table>
+          </div>
+        </>
+      )}
 
       {confirmProjectDelete && (
         <ConfirmDialog
@@ -1313,5 +1389,153 @@ function ProjectLedger({ project, entries, headTop, onDeleted }) {
         />
       )}
     </>
+  );
+}
+
+// *** PROJEKTEINSTELLUNGEN ***
+// Zahnrad in a project's head: Name, Zeitraum and Art, as in Booking ›
+// Projekt. Name and Zeitraum are saved at the project's source (Booking or
+// Timeline), so every app shows the same; the Art is shown only. A
+// Finanzen-only project (made here before 0057) has just its name.
+function ProjectSettings({ project }) {
+  const fetchFinance = useFinanceStore((s) => s.fetchFinance);
+  const updateFinanceProject = useFinanceStore((s) => s.updateProject);
+  const bookingProjects = useBookingStore((s) => s.projects);
+  const ensureBooking = useBookingStore((s) => s.ensureBooking);
+  const updateBookingProject = useBookingStore((s) => s.updateProject);
+  const timelineProjects = useProjectsStore((s) => s.projects);
+  const ensureProjects = useProjectsStore((s) => s.ensureProjects);
+  const updateTimelineProject = useProjectsStore((s) => s.updateProject);
+
+  const isBooking = Boolean(project.booking_project_id);
+  const isTimeline = Boolean(project.timeline_project_id);
+
+  useEffect(() => {
+    if (isBooking) ensureBooking();
+    if (isTimeline) ensureProjects();
+  }, [isBooking, isTimeline, ensureBooking, ensureProjects]);
+
+  const sourceProject = isBooking
+    ? bookingProjects.find((p) => p.id === project.booking_project_id)
+    : isTimeline
+      ? timelineProjects.find((p) => p.id === project.timeline_project_id)
+      : null;
+
+  // Saves at the source; the ledger project follows (rename trigger, 0053).
+  const saveSource = async (updates) => {
+    try {
+      if (isBooking) {
+        await updateBookingProject(sourceProject.id, updates);
+      } else {
+        await updateTimelineProject(sourceProject.id, updates);
+      }
+      if (updates.name) await fetchFinance({ silent: true });
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
+
+  const handleRename = async (name) => {
+    if (!name) {
+      toast.error("Der Projektname darf nicht leer sein");
+      return;
+    }
+    if (!sourceProject) {
+      try {
+        await updateFinanceProject(project.id, { name });
+      } catch (error) {
+        toast.error(error.message);
+      }
+      return;
+    }
+    await saveSource({ name });
+  };
+
+  // Same rules as Booking › Projekt; a Timeline project needs both dates.
+  const handlePeriod = async (key, value) => {
+    if (!value && isTimeline) {
+      toast.error("Timeline-Projekte brauchen Start und Ende");
+      return;
+    }
+    const updates = { [key]: value || null };
+    if (
+      key === "start_date" &&
+      value &&
+      sourceProject.end_date &&
+      sourceProject.end_date < value
+    )
+      updates.end_date = value;
+    if (
+      key === "end_date" &&
+      value &&
+      sourceProject.start_date &&
+      value < sourceProject.start_date
+    ) {
+      toast.error("Ende liegt vor dem Start");
+      return;
+    }
+    await saveSource(updates);
+  };
+
+  const loadingSource = (isBooking || isTimeline) && !sourceProject;
+
+  return (
+    <section className="booking-sheet booking-project-panel ledger-settings">
+      <h3 className="booking-card-title">Projekt</h3>
+      {loadingSource ? (
+        <p className="booking-sheet-hint">Projekt wird geladen...</p>
+      ) : (
+        <dl className="booking-facts">
+          <div className="booking-fact">
+            <dt>Name</dt>
+            <dd>
+              <EditableField
+                value={sourceProject ? sourceProject.name : project.name}
+                label="Projektname"
+                onSave={handleRename}
+              />
+            </dd>
+          </div>
+          {sourceProject && (
+            <div className="booking-fact">
+              <dt>Zeitraum</dt>
+              <dd className="booking-project-period">
+                <EditableField
+                  value={sourceProject.start_date}
+                  type="date"
+                  label="Start"
+                  placeholder="Start"
+                  onSave={(value) => handlePeriod("start_date", value)}
+                >
+                  {sourceProject.start_date
+                    ? formatDate(sourceProject.start_date)
+                    : null}
+                </EditableField>
+                <span aria-hidden="true">–</span>
+                <EditableField
+                  value={sourceProject.end_date}
+                  type="date"
+                  label="Ende"
+                  placeholder="Ende"
+                  onSave={(value) => handlePeriod("end_date", value)}
+                >
+                  {sourceProject.end_date
+                    ? formatDate(sourceProject.end_date)
+                    : null}
+                </EditableField>
+              </dd>
+            </div>
+          )}
+          <div className="booking-fact">
+            <dt>Art</dt>
+            <dd>
+              {sourceProject
+                ? `${projectKindLabel(sourceProject.kind)}${isBooking ? " · auch in Booking" : ""}`
+                : "Nur Finanzen"}
+            </dd>
+          </div>
+        </dl>
+      )}
+    </section>
   );
 }

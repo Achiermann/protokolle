@@ -520,14 +520,43 @@ button.switch:disabled {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  width: max-content;
   margin: 0;
   font-size: 0.875rem;
   font-weight: 400;
   white-space: nowrap;
+  /* Booking's facts break anywhere; this label never does. */
+  overflow-wrap: normal;
   cursor: pointer;
 }
 
-.ledger-exclude-checkbox input {
-  width: auto;
+/* Own box instead of the browser's blue one: square, as tall as the text,
+   a check icon when ticked. */
+.ledger-exclude-checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  flex-shrink: 0;
+  width: 1.15em;
+  height: 1.15em;
   margin: 0;
+  padding: 0;
+  border: 1.5px solid var(--color-text);
+  border-radius: 0;
+  background: var(--color-bg) center / 80% no-repeat;
+  cursor: pointer;
+}
+
+.ledger-exclude-checkbox input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23262626' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+:root[data-theme="dark"]
+  .ledger-exclude-checkbox
+  input[type="checkbox"]:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e6e6e6' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+.ledger-exclude-checkbox input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-line);
+  outline-offset: 2px;
 }

@@ -87,7 +87,8 @@ const Dashboard = dynamic(() => import("./Dashboard"), {
 const DEFAULT_VIEW = {
   p: "list",
   f: "projektbuchhaltung",
-  b: "projekte",
+  // Admins start in Venues / Festivals; members fall back to Projekte.
+  b: "venues",
   d: "dashboard",
 };
 

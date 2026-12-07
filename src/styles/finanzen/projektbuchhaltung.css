@@ -272,3 +272,54 @@
 .ledger-new-project {
   margin-bottom: var(--space-2);
 }
+
+/* Zahnrad right of the Währung: opens the project's settings in place of
+   the journal; dark while open. */
+.main-content .ledger-head .ledger-settings-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-1);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-btn);
+  background: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.main-content .ledger-head .ledger-settings-button.active {
+  background: var(--color-text);
+  color: var(--color-bg);
+}
+
+.ledger-settings {
+  margin-top: 0;
+}
+
+/* Übersicht › Offene Auslagen: a grey band across the whole main content,
+   edge to edge (it reaches past main-content's side padding), set apart
+   from the rest. A tint of the text colour, so it works in both themes. */
+.ledger-owed {
+  --owed-bleed: var(--space-6);
+  box-sizing: border-box;
+  width: calc(100% + 2 * var(--owed-bleed));
+  margin: var(--space-6) calc(-1 * var(--owed-bleed)) 0;
+  padding: var(--space-2) var(--owed-bleed) var(--space-4);
+  background-color: color-mix(in srgb, var(--color-text) 3%, var(--color-bg));
+}
+
+@media (max-width: 768px) {
+  .ledger-owed {
+    --owed-bleed: var(--space-4);
+  }
+}
+
+.ledger-owed .ledger-subtitle {
+  margin-top: var(--space-2);
+}
+
+.ledger-owed .entry-list-table,
+.ledger-owed .entry-list-table th,
+.ledger-owed .entry-list-table td {
+  background-color: transparent;
+}
