@@ -23,10 +23,11 @@ export async function GET() {
         .eq("workspace_id", ctx.workspaceId)
         .order("entry_date", { ascending: true })
         .order("created_at", { ascending: true }),
-      // Übersicht's currency (migration 0058); no row = CHF.
+      // Übersicht's currency (migration 0058; no row = CHF) and the
+      // Territorien Schweiz (0060; empty = all cantons).
       ctx.db
         .from("finance_settings")
-        .select("currency")
+        .select("currency, territories")
         .eq("workspace_id", ctx.workspaceId)
         .maybeSingle(),
     ]);
@@ -39,6 +40,7 @@ export async function GET() {
       projects: projects.data,
       entries: entries.data.filter((e) => visible.has(e.project_id)),
       currency: settings.data?.currency || "CHF",
+      territories: settings.data?.territories || [],
     });
   } catch (error) {
     return jsonError(

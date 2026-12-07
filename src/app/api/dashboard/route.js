@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
+import { getFoerderungen } from "@/data/foerderstellen";
+import { filterByTerritories, fittingProjects } from "@/lib/foerderung";
 
 // Dashboard (app switcher › d): one round trip across every workspace the
 // user belongs to. Not scoped by the workspace cookie; RLS limits rows to the
@@ -10,7 +12,9 @@ import { createSupabaseServerClient, getAuthUser } from "@/db/supabase-server";
 //   changelog — unread changelog comments (same rule as getUnseen in
 //              useChangelogStore)
 //   replies  — Booking › Auswahl replies from venues not yet taken note of
-//   upcoming — own todos, Ziele and Traktanden scheduled today … today + 7
+//   upcoming — own todos, Ziele and Traktanden scheduled today … today + 7,
+//              and Eingabefristen in that span that one of the workspace's
+//              projects fits (Finanzen › Eingabefristen › Eignet sich für)
 
 const UPCOMING_DAYS = 7;
 const UUID_RE =
@@ -31,6 +35,40 @@ async function loadContext() {
     data: { user },
   } = await getAuthUser(supabase);
   return { db: supabase.schema("protokoll_app"), user };
+}
+
+// Aktuell › Eingabefristen: per workspace, the deadlines in today … until of
+// its cantons' (and the nationwide) Förderstellen that at least one of its
+// projects fits. Workspaces without Finanzen access bring no projects (RLS)
+// and so no rows.
+function upcomingDeadlines({ workspaces, settings, projects, today, until }) {
+  const territoriesByWs = new Map(
+    settings.map((s) => [s.workspace_id, s.territories || []]),
+  );
+  const programs = getFoerderungen(today);
+  const rows = [];
+  for (const ws of workspaces) {
+    const own = projects.filter((p) => p.workspace_id === ws.id);
+    if (own.length === 0) continue;
+    const items = filterByTerritories(programs, territoriesByWs.get(ws.id));
+    for (const item of items) {
+      for (const date of item.eingabefristen || []) {
+        if (date > until) continue;
+        const fits = fittingProjects(item, date, own, today);
+        if (fits.length === 0) continue;
+        rows.push({
+          kind: "eingabefrist",
+          id: `${item.id}:${date}`,
+          title: `Eingabefrist ${item.förderstelle}: ${item.förderformat} (für ${fits
+            .map((p) => p.name)
+            .join(", ")})`,
+          date,
+          workspace_id: ws.id,
+        });
+      }
+    }
+  }
+  return rows;
 }
 
 // GET /api/dashboard
@@ -55,6 +93,9 @@ export async function GET() {
       eventsRes,
       entriesRes,
       mailRes,
+      settingsRes,
+      timelineProjectsRes,
+      bookingProjectsRes,
     ] = await Promise.all([
       db
         .from("profiles")
@@ -97,6 +138,15 @@ export async function GET() {
           "project_id, venue_id, workspace_id, reply_at, reply_from, reply_subject, reply_text, reply_seen_at, booking_projects(name, end_date), booking_venues(name, city)",
         )
         .not("reply_at", "is", null),
+      // For the Eingabefristen: each workspace's Territorien Schweiz and
+      // projects (admins only, via RLS — like the Finanzen app itself).
+      db.from("finance_settings").select("workspace_id, territories"),
+      db
+        .from("projects")
+        .select("id, workspace_id, name, kind, start_date, end_date"),
+      db
+        .from("booking_projects")
+        .select("id, workspace_id, name, kind, start_date, end_date"),
     ]);
     for (const res of [
       workspacesRes,
@@ -229,6 +279,19 @@ export async function GET() {
         has_content: Boolean(e.content),
         workspace_id: e.workspace_id,
         workspace_name: wsName.get(e.workspace_id) || "",
+      })),
+      ...upcomingDeadlines({
+        workspaces: workspacesRes.data || [],
+        settings: settingsRes.data || [],
+        projects: [
+          ...(timelineProjectsRes.data || []),
+          ...(bookingProjectsRes.data || []),
+        ],
+        today,
+        until,
+      }).map((d) => ({
+        ...d,
+        workspace_name: wsName.get(d.workspace_id) || "",
       })),
     ].sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1));
 

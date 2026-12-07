@@ -24,6 +24,12 @@ const PROHELVETIA_MAR_SEP = [
 // Schwyz publishes a fresh deadline calendar each year — extend annually.
 const SCHWYZ_DEADLINES = ['2026-01-02', '2026-03-06', '2026-06-05', '2026-08-14', '2026-10-23'];
 
+// Stiftung Pro Innerrhoden (via Kulturamt Appenzell I.Rh.): the Stiftungsrat
+// meets about four times a year (meist Februar, Juni, September, November);
+// the Kulturamt publishes each year's Eingabetermine on ai.ch — extend
+// annually. 2026 as published; 2027 not out yet (checked 2026-12-07).
+const PRO_INNERRHODEN_DEADLINES = ['2026-02-20', '2026-05-08', '2026-08-14', '2026-10-30'];
+
 // Get Going! is an annual call (early summer, results mid-December). Only officially
 // published deadlines belong here — add the 2027 date once fondation-suisa.ch announces it.
 const GET_GOING_DEADLINES = ['2026-07-15'];
@@ -117,6 +123,24 @@ export const SOURCES = [
           'Tonträgerproduktion',
         ],
         deadlines: { type: 'fixed', dates: SCHWYZ_DEADLINES },
+      },
+    ],
+  },
+  {
+    sourceUrl: 'https://ai.ch/verwaltung/kommissionen/stiftungsrat-stiftung-pro-innerrhoden',
+    förderstelle: 'Kulturförderung Kanton Appenzell I.Rh. (Stiftung Pro Innerrhoden)',
+    kanton: 'Appenzell Innerrhoden',
+    stadt: null,
+    verifiedAt: '2026-12-07',
+    programs: [
+      {
+        // Richtlinien (07.03.2024): Musik is a Schwerpunkt; needs a Bezug zum
+        // Kanton (Wohnsitz ≥ 1 Jahr, Werk/Lebensabschnitt im Kanton, or the
+        // project takes place mainly in AI) and must widen the local
+        // Kulturangebot — hence no Konzerttournee Ausland.
+        förderformat: 'Beiträge an Kulturprojekte (Gesuch beim Kulturamt)',
+        förderbereiche: ['Konzerttournee Inland', 'Tonträgerproduktion'],
+        deadlines: { type: 'fixed', dates: PRO_INNERRHODEN_DEADLINES },
       },
     ],
   },

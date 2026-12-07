@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { bookingContext, isIsoDate, jsonError } from "@/lib/bookingApi";
 
-const KINDS = ["tour", "konzertphase", "show", "other"];
+const KINDS = ["tour", "tour_ausland", "konzertphase", "show", "other"];
 
 // POST /api/booking/projects — { name, kind?, start_date?, end_date?,
 // exclude_from_ledger? }

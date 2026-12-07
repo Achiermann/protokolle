@@ -5,8 +5,10 @@
 //
 //   { kind: "changelog", vorgangId, commentId }
 //   { kind: "booking", projectId, venueId, past }
-//   { kind: "view", view, entryId? }  — a Protokolle view (Aktuell / Meine
-//                                       ToDos rows), optionally an entry to open
+//   { kind: "view", view, entryId?, app? } — a view of Protokolle (app "p",
+//                                       the default) or Finanzen ("f"):
+//                                       Aktuell / Meine ToDos rows, optionally
+//                                       an entry to open
 
 const KEY = "dashboard-jump";
 

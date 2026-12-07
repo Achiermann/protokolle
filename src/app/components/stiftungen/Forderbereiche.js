@@ -4,6 +4,12 @@ import { useEffect, useRef, useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { getFoerderungen } from "../../../data/foerderstellen";
 import { formatDate } from "../booking/bookingFormat";
+import { useFinanceStore } from "../../stores/useFinanceStore";
+import {
+  TERRITORIES,
+  UEBERGREIFEND,
+  filterByTerritories,
+} from "@/lib/foerderung";
 import "../../../styles/entry-list.css";
 import "../../../styles/booking/booking.css";
 import "../../../styles/stiftungen/forderbereiche.css";
@@ -14,8 +20,6 @@ const PROJEKTE_OPTIONS = [
   "Tonträgerproduktion",
   "Promotion und Diffusion",
 ];
-
-const ÜBERGREIFEND = "Übergreifend";
 
 // "Projektförderung … (laufend, 3 Monate vor Projektstart)" → name + note,
 // so the note gets its own "Eingabe" column.
@@ -38,22 +42,27 @@ const regionLabel = (item) =>
 const hostLabel = (url) =>
   url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/.*$/, "");
 
-function buildKantonOptions(items) {
+// The Kanton row: the workspace's Territorien Schweiz (Einstellungen ›
+// Workspace), in their fixed order, then Übergreifend. Without territories:
+// every canton that has a Förderstelle, alphabetically.
+function buildKantonOptions(items, territories) {
   const set = new Set();
   let hasNull = false;
   for (const item of items) {
     if (item.kanton == null) hasNull = true;
     else set.add(item.kanton);
   }
-  const sorted = Array.from(set).sort((a, b) => a.localeCompare(b));
-  if (hasNull) sorted.push(ÜBERGREIFEND);
-  return sorted;
+  const cantons = territories.length
+    ? TERRITORIES.filter((t) => territories.includes(t))
+    : Array.from(set).sort((a, b) => a.localeCompare(b));
+  if (hasNull) cantons.push(UEBERGREIFEND);
+  return cantons;
 }
 
 function applyFilters(items, activeKantons, activeProjekte) {
   return items.filter((item) => {
     if (activeKantons.size > 0) {
-      const itemKanton = item.kanton == null ? ÜBERGREIFEND : item.kanton;
+      const itemKanton = item.kanton == null ? UEBERGREIFEND : item.kanton;
       if (!activeKantons.has(itemKanton)) return false;
     }
     if (activeProjekte.size > 0) {
@@ -70,7 +79,9 @@ function applyFilters(items, activeKantons, activeProjekte) {
 export default function Forderbereiche() {
   // *** VARIABLES ***
   const today = new Date().toISOString().slice(0, 10);
-  const items = getFoerderungen(today);
+  const territories = useFinanceStore((state) => state.territories);
+  // Only the workspace's cantons and the nationwide Förderstellen.
+  const items = filterByTerritories(getFoerderungen(today), territories);
   const [activeKantons, setActiveKantons] = useState(() => new Set());
   const [activeProjekte, setActiveProjekte] = useState(() => new Set());
 
@@ -78,10 +89,14 @@ export default function Forderbereiche() {
   const toolbarRef = useRef(null);
   const [toolbarHeight, setToolbarHeight] = useState(0);
 
-  const kantonOptions = buildKantonOptions(items);
+  const kantonOptions = buildKantonOptions(items, territories);
   const filtered = applyFilters(items, activeKantons, activeProjekte);
 
   // *** FUNCTIONS/HANDLERS ***
+  useEffect(() => {
+    useFinanceStore.getState().ensureFinance();
+  }, []);
+
   useEffect(() => {
     const el = toolbarRef.current;
     if (!el) return undefined;

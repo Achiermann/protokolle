@@ -163,7 +163,8 @@ export default function ClientWrapper({
   // the hydration render must match the server's markup.
   useEffect(() => {
     /* eslint-disable react-hooks/set-state-in-effect */
-    const viewJump = initialApp === "p" ? takeJump("view") : null;
+    const viewJump =
+      (peekJump("view")?.app || "p") === initialApp ? takeJump("view") : null;
     if (viewJump) {
       setActiveView(viewJump.view);
       setFocusEntryId(viewJump.entryId ?? null);
@@ -180,7 +181,10 @@ export default function ClientWrapper({
   const handleOpenMessage = async (target, workspaceId) => {
     setJump(target);
     const current = useAuthStore.getState().workspace?.id;
-    const url = target.kind === "booking" ? BOOKING_PATH : "/";
+    // A view jump may lead into Finanzen (Eingabefristen) instead of
+    // Protokolle.
+    const targetApp = target.kind === "view" ? target.app || "p" : "p";
+    const url = target.kind === "booking" ? BOOKING_PATH : appUrl(targetApp);
     if (workspaceId && workspaceId !== current) {
       try {
         await useWorkspacesStore.getState().selectWorkspace(workspaceId);
@@ -196,7 +200,7 @@ export default function ClientWrapper({
       return;
     }
     window.history.replaceState(null, "", url);
-    setActiveApp("p");
+    setActiveApp(targetApp);
     if (target.kind === "view") {
       // Same workspace: no reload, so nobody else picks the jump up.
       takeJump("view");

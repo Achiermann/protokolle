@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
-import { Building2, Palette, Repeat, UserRound } from "lucide-react";
+import { Building2, Palette, UserRound } from "lucide-react";
 import toast from "react-hot-toast";
 import { isAdminRole, useAuthStore } from "../stores/useAuthStore";
 import { useWorkspacesStore } from "../stores/useWorkspacesStore";
+import { useFinanceStore } from "../stores/useFinanceStore";
 import { getStoredTheme, setStoredTheme } from "@/lib/theme";
-import { workspaceUrl } from "@/lib/returnTo";
+import { TERRITORIES, TERRITORY_LABELS } from "@/lib/foerderung";
 import MembersList from "./MembersList";
 import TopicsList from "./TopicsList";
 import CalendarFeed from "./CalendarFeed";
@@ -31,8 +31,10 @@ export default function Settings({ app }) {
   const workspace = useAuthStore((state) => state.workspace);
   const setWorkspace = useAuthStore((state) => state.setWorkspace);
   const renameWorkspace = useWorkspacesStore((state) => state.renameWorkspace);
-  const router = useRouter();
-  const pathname = usePathname();
+  // Territorien Schweiz: the workspace's cantons (finance_settings, admins).
+  const territories = useFinanceStore((state) => state.territories);
+  const setTerritories = useFinanceStore((state) => state.setTerritories);
+  const isAdmin = isAdminRole(role);
 
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -54,6 +56,21 @@ export default function Settings({ app }) {
   useEffect(() => {
     setTheme(getStoredTheme());
   }, []);
+
+  useEffect(() => {
+    if (isAdmin && workspace) useFinanceStore.getState().ensureFinance();
+  }, [isAdmin, workspace]);
+
+  const handleToggleTerritory = async (territory) => {
+    const next = territories.includes(territory)
+      ? territories.filter((t) => t !== territory)
+      : TERRITORIES.filter((t) => t === territory || territories.includes(t));
+    try {
+      await setTerritories(next);
+    } catch (error) {
+      toast.error(error.message);
+    }
+  };
 
   const handleThemeChange = (value) => {
     setTheme(value);
@@ -185,14 +202,38 @@ export default function Settings({ app }) {
               </button>
             </form>
           )}
-          <button
-            type="button"
-            className="settings-workspace-switch"
-            onClick={() => router.push(workspaceUrl(pathname))}
-          >
-            <Repeat size={16} />
-            Workspace wechseln
-          </button>
+          {/* Finanzen › Förderbereiche / Eingabefristen show these cantons
+              (plus the nationwide Förderstellen); none picked = all. */}
+          {isAdmin && (
+            <div className="settings-territories">
+              <span className="settings-territories-label">
+                Territorien Schweiz
+              </span>
+              <div
+                className="settings-territory-options"
+                role="group"
+                aria-label="Territorien Schweiz"
+              >
+                {TERRITORIES.map((territory) => (
+                  <button
+                    key={territory}
+                    type="button"
+                    aria-pressed={territories.includes(territory)}
+                    title={territory}
+                    className={
+                      "member-toggle" +
+                      (territories.includes(territory)
+                        ? " member-toggle-selected"
+                        : "")
+                    }
+                    onClick={() => handleToggleTerritory(territory)}
+                  >
+                    {TERRITORY_LABELS[territory] || territory}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -202,10 +243,10 @@ export default function Settings({ app }) {
       {/* Booking › Mailout sends from this mailbox (admins only). */}
       {app === "b" && isAdminRole(role) && <MailAccount />}
 
-      {isAdminRole(role) && <MembersList />}
+      {isAdmin && <MembersList />}
 
       {/* Themen belong to Protokolle, which only admins can see. */}
-      {isAdminRole(role) && <TopicsList />}
+      {isAdmin && <TopicsList />}
 
       <BackupSection />
     </div>

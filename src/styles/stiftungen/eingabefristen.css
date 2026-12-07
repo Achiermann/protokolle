@@ -4,17 +4,19 @@
   width: 100%;
 }
 
-.eingabefristen-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-4);
-}
-
+/* "Stand …": top right of the table area (not in the toolbar, where the
+   app switcher sits). */
 .eingabefristen-stand {
+  text-align: right;
+  margin-bottom: var(--space-2);
   color: var(--color-muted);
   font-size: 0.8125rem;
   white-space: nowrap;
+}
+
+/* Eignet sich für: one project per line. */
+.eingabefristen-table .eingabefristen-fits span {
+  display: block;
 }
 
 .eingabefristen-empty {

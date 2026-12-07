@@ -53,7 +53,7 @@ const TABS = [
   {
     key: "tourplan",
     label: "Tourplan",
-    kinds: ["tour", "konzertphase", "show"],
+    kinds: ["tour", "tour_ausland", "konzertphase", "show"],
   },
 ];
 

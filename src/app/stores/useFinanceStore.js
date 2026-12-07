@@ -11,6 +11,7 @@ const fromResponse = (data) => ({
   projects: data.projects || [],
   entries: data.entries || [],
   currency: data.currency || "CHF",
+  territories: data.territories || [],
 });
 
 // Client source of truth for Finanzen › Projektbuchhaltung: the workspace's
@@ -21,6 +22,8 @@ export const useFinanceStore = create((set, get) => ({
   entries: [],
   // Übersicht's display currency (the workspace's; projects have their own).
   currency: "CHF",
+  // Territorien Schweiz (Einstellungen › Workspace): [] = all cantons.
+  territories: [],
   loaded: false,
   loadedAt: 0,
   loading: false,
@@ -79,6 +82,17 @@ export const useFinanceStore = create((set, get) => ({
       await request("/api/finance/settings", "PATCH", { currency });
     } catch (error) {
       set({ currency: before });
+      throw error;
+    }
+  },
+
+  setTerritories: async (territories) => {
+    const before = get().territories;
+    set({ territories });
+    try {
+      await request("/api/finance/settings", "PATCH", { territories });
+    } catch (error) {
+      set({ territories: before });
       throw error;
     }
   },

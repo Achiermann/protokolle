@@ -22,17 +22,26 @@ import "../../styles/dashboard.css";
 //   Meine ToDos         — own open todos: tick off, rename, (re)plan here
 //   Neue Mitteilungen   — unread changelog comments and Booking replies;
 //                         a click opens the spot (onOpenMessage, lib/jump)
-//   Aktuell             — todos, Ziele and Traktanden due in the next 7 days
+//   Aktuell             — todos, Ziele and Traktanden due in the next 7 days,
+//                         and Eingabefristen a project of the workspace fits
+//                         (Art "–"; opens Finanzen › Eingabefristen)
 // Under them, "Gesamte Timeline einblenden" opens the Protokolle Timeline
 // across every workspace (/api/dashboard/timeline) full screen: each title
 // ends in "(Workspace)", a click opens it in its workspace; X or Esc closes.
 // Every row opens its spot: a ToDo → Meine ToDos, a Ziel → Timeline, a
 // Traktandum → its row (Alle / Offene Traktanden), in the row's workspace.
 
-const KIND_LABELS = { todo: "ToDo", ziel: "Ziel", traktandum: "Traktandum" };
+const KIND_LABELS = {
+  todo: "ToDo",
+  ziel: "Ziel",
+  traktandum: "Traktandum",
+  eingabefrist: "–",
+};
 
 // Where an Aktuell row leads (see lib/jump, kind "view").
 const upcomingTarget = (item) => {
+  if (item.kind === "eingabefrist")
+    return { kind: "view", app: "f", view: "eingabefristen" };
   if (item.kind === "ziel") return { kind: "view", view: "timeline" };
   if (item.kind === "traktandum")
     return {
