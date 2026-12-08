@@ -308,8 +308,14 @@ export default function ClientWrapper({
     <div
       className={`layout-container ${isDashboard ? "layout-dashboard" : ""}`}
     >
-      {isAdmin && !isDashboard && (
-        <AppSwitcher activeApp={app} onAppChange={handleAppChange} />
+      {/* Fixed in the window's top-right corner — in the Dashboard too, so
+          p f b ⊞ never move when switching. */}
+      {(isAdmin || isDashboard) && (
+        <AppSwitcher
+          className={isDashboard ? "app-switcher-dashboard" : ""}
+          activeApp={app}
+          onAppChange={handleAppChange}
+        />
       )}
       <Sidebar
         activeApp={app}
@@ -337,11 +343,6 @@ export default function ClientWrapper({
       {isDashboard ? (
         <div className="dashboard-stage">
           <div className="dashboard-frame">
-            <AppSwitcher
-              className="dashboard-frame-switcher"
-              activeApp={app}
-              onAppChange={handleAppChange}
-            />
             {mainContent}
             <SidebarFooter
               className="dashboard-frame-footer"

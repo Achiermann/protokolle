@@ -325,8 +325,8 @@
   }
 
   /* The card itself: about half the window wide, 90% of its height. Holds
-     the app switcher (top right), the content and the footer row (bottom
-     left) — like the other apps, where these sit over the main content. */
+     the content and the footer row (bottom left); the app switcher stays
+     fixed in the window's top-right corner, as in the other apps. */
   .dashboard-frame {
     position: relative;
     display: flex;
@@ -338,14 +338,6 @@
     border-radius: var(--radius-lg);
     box-shadow: 2px 2px 5px rgba(0, 0, 0, 0.1);
     overflow: hidden;
-  }
-
-  /* p f b ⊞ in the card's top-right corner. */
-  .app-switcher.dashboard-frame-switcher {
-    position: absolute;
-    top: var(--space-4);
-    right: var(--space-4);
-    margin: 0;
   }
 
   /* The scrolling part between title and footer; the card draws the frame. */
@@ -394,7 +386,7 @@
 
 /* Phones: the frame is just the content; the tab bar covers the rest. */
 @media (max-width: 768px) {
-  .dashboard-frame-switcher,
+  .app-switcher-dashboard,
   .dashboard-frame-footer {
     display: none;
   }
@@ -406,10 +398,18 @@
   display: flex;
 }
 
-.dashboard-timeline-open button {
+/* Pastel yellow (the marker yellow, dark-mode aware). */
+.main-content .dashboard-timeline-open button {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
+  background-color: var(--marker-yellow);
+  border-color: var(--marker-yellow);
+  color: var(--color-text);
+}
+
+.main-content .dashboard-timeline-open button:hover {
+  filter: brightness(0.96);
 }
 
 /* Full screen over the whole app; X (top right) or Esc closes it. */

@@ -7,6 +7,7 @@ export const TERRITORIES = [
   "Zürich",
   "Schwyz",
   "Appenzell Innerrhoden",
+  "Appenzell Ausserrhoden",
   "Aargau",
   "Basel",
   "Luzern",
@@ -15,6 +16,7 @@ export const TERRITORIES = [
 // Short labels for the Einstellungen buttons, so all fit on one line.
 export const TERRITORY_LABELS = {
   "Appenzell Innerrhoden": "Appenzell I.Rh.",
+  "Appenzell Ausserrhoden": "Appenzell A.Rh.",
 };
 
 // Förderstellen without a canton (Pro Helvetia, SUISA, …) apply everywhere.

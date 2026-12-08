@@ -76,12 +76,18 @@
   background-color: var(--color-bg);
 }
 
+/* At least about 7 cm tall: the body (below the month row) grows to fill
+   it, and the month dividers and today line (bottom: 0) run down with it. */
 .timeline-strip {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 7cm;
 }
 
 .timeline-months {
   display: flex;
+  flex: none;
 }
 
 /* Left-aligned so the bold year sits right at the start of its month. Size
@@ -113,8 +119,10 @@
   font-weight: 700;
 }
 
-/* Empty run for the item lines; its height is set inline. */
+/* Empty run for the item lines; its height is set inline (and it grows to
+   the strip's minimum height). */
 .timeline-body {
+  flex: 1 0 auto;
   background-color: var(--color-bg);
 }
 

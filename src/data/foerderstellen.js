@@ -58,6 +58,14 @@ const PRO_INNERRHODEN_DEADLINES = [
 // checked 2026-12-07) — "Verfallfristen", extend annually.
 const AARGAU_DEADLINES = ["2027-01-10", "2027-05-10", "2027-09-10"];
 
+// Kanton Appenzell Ausserrhoden: Gesuche ab CHF 10'000 go in at two
+// Stichtage, "jeweils Ende Februar und Ende August" (no years given — the
+// same every year).
+const AUSSERRHODEN_FEB_AUG = [
+  { month: 2, day: 28 },
+  { month: 8, day: 31 },
+];
+
 const INLAND = "Konzerttournee Inland";
 const AUSLAND = "Konzerttournee Ausland";
 const TONTRAEGER = "Tonträgerproduktion";
@@ -169,6 +177,35 @@ export const SOURCES = [
       {
         förderbereiche: [INLAND, AUSLAND, TONTRAEGER, PROMOTION],
         deadlines: { type: "fixed", dates: AARGAU_DEADLINES },
+      },
+    ],
+  },
+  {
+    // Amt für Kultur, einmalige Projektbeiträge (Kulturkonzept 2025): all
+    // Sparten incl. Musik, in the Bereiche Kreation (e.g. eine Komposition)
+    // and Verbreitung ("dass ein Werk zum Publikum gelangt, wie … Konzert").
+    // Bezug zum Kanton: Projekttragende wohnen/arbeiten in AR, or the project
+    // is realised mainly in AR; not gewinnorientiert. No restriction to
+    // Switzerland stated. Up to CHF 10'000 any time, at the latest 2 months
+    // before the Drucklegung der Werbemittel or the event; from CHF 10'000
+    // end of February / end of August. (Werkbeiträge for persons: separately
+    // via the Ausserrhodische Kulturstiftung.)
+    sourceUrl:
+      "https://ar.ch/verwaltung/departement-bildung-und-kultur/amt-fuer-kultur/kulturfoerderung/foerderung/projektbeitraege/",
+    förderstelle: "Kanton Appenzell Ausserrhoden",
+    kanton: "Appenzell Ausserrhoden",
+    stadt: null,
+    verifiedAt: "2026-12-08",
+    fristen: [
+      {
+        förderbereiche: [INLAND, AUSLAND, TONTRAEGER],
+        deadlines: { type: "open" },
+        eingabe: "bis CHF 10'000: 2 Monate vor der Veranstaltung",
+        leadDays: 61,
+      },
+      {
+        förderbereiche: [INLAND, AUSLAND, TONTRAEGER],
+        deadlines: { type: "annual", monthDays: AUSSERRHODEN_FEB_AUG },
       },
     ],
   },
